@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id              String           @id @default(cuid())
+  name            String
+  email           String           @unique
+  mobile          String
+  password        String
+  role            String
+  plan            String           @default("Pro Plan")
+  planStartDate   DateTime         @default(now())
+  planEndDate     DateTime?
+  isActive        Boolean          @default(true)
+  features        UserFeature[]
+  students        Student[]        @relation("TeacherStudents")
+  parentProfile   Parent?          @relation("ParentUser")
+  studentProfile  Student?         @relation("StudentUser")
+  ownerId         String?
+  owner           User?            @relation("OwnerTeachers", fields: [ownerId], references: [id])
+  teachers        User[]           @relation("OwnerTeachers")
+  Batches         Batch[]          @relation("TeacherBatches")
+  Transactions    Transaction[]
+  TuitionSettings TuitionSettings? @relation("OwnerSettings")
+  UploadedNotes   Note[]           @relation("NoteUploader")
+}
+
+model UserFeature {
+  id          String  @id @default(cuid())
+  userId      String
+  featureName String
+  isEnabled   Boolean @default(false)
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, featureName])
+}
+
+model Subject {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  Batches     Batch[]
+  Exams       Exam[]
+}
+
+model Batch {
+  id                  String               @id @default(cuid())
+  name                String
+  timings             String
+  capacity            Int                  @default(30)
+  teacherId           String?
+  subjectId           String?
+  ownerId             String?
+  Teacher             User?                @relation("TeacherBatches", fields: [teacherId], references: [id])
+  Subject             Subject?             @relation(fields: [subjectId], references: [id])
+  Students            Student[]            @relation("BatchStudents")
+  Notes               Note[]               @relation("BatchNotes")
+  HomeworkAssignments HomeworkAssignment[] @relation("BatchHomework")
+}
+
+model Attendance {
+  id         String               @id @default(cuid())
+  date       String
+  status     String
+  student_id String
+  batchId    String?
+  Student    Student              @relation(fields: [student_id], references: [id])
+  AuditLogs  AttendanceAuditLog[]
+}
+
+model AttendanceAuditLog {
+  id           String     @id @default(cuid())
+  attendanceId String
+  changedBy    String
+  oldStatus    String
+  newStatus    String
+  reason       String
+  changedAt    DateTime   @default(now())
+  Attendance   Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+}
+
+model Fee {
+  id           String  @id @default(cuid())
+  student_id   String
+  amount       Float
+  paid_amount  Float
+  due_amount   Float
+  payment_date String?
+  Student      Student @relation(fields: [student_id], references: [id])
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  type        String
+  amount      Float
+  date        DateTime @default(now())
+  description String
+  userId      String?
+  User        User?    @relation(fields: [userId], references: [id])
+}
+
+model Notification {
+  id         String  @id @default(cuid())
+  created_at String?
+  message    String
+  type       String
+  user_id    String
+}
+
+model CommunicationLog {
+  id        String   @id @default(cuid())
+  type      String
+  recipient String
+  message   String
+  status    String   @default("Sent")
+  sentAt    DateTime @default(now())
+}
+
+model Parent {
+  id       String    @id @default(cuid())
+  name     String
+  mobile   String
+  userId   String?   @unique
+  User     User?     @relation("ParentUser", fields: [userId], references: [id])
+  students Student[]
+}
+
+model Document {
+  id         String   @id @default(cuid())
+  title      String
+  url        String
+  type       String
+  student_id String
+  Student    Student  @relation(fields: [student_id], references: [id])
+}
+
+model TuitionSettings {
+  id           String  @id @default(cuid())
+  ownerId      String  @unique
+  name         String
+  logoUrl      String?
+  academicYear String
+  holidays     String?
+  User         User    @relation("OwnerSettings", fields: [ownerId], references: [id])
+}
+
+model Note {
+  id          String   @id @default(cuid())
+  title       String
+  type        String
+  url         String
+  description String?
+  batchId     String?
+  uploadedBy  String
+  createdAt   DateTime @default(now())
+  Batch       Batch?   @relation("BatchNotes", fields: [batchId], references: [id])
+  Uploader    User     @relation("NoteUploader", fields: [uploadedBy], references: [id])
+}
+
+model Student {
+  id                  String               @id @default(cuid())
+  student_name        String
+  class_name          String
+  admission_date      String
+  parentId            String?
+  teacherId           String?
+  userId              String?              @unique
+  Parent              Parent?              @relation(fields: [parentId], references: [id])
+  Teacher             User?                @relation("TeacherStudents", fields: [teacherId], references: [id])
+  User                User?                @relation("StudentUser", fields: [userId], references: [id])
+  Batches             Batch[]              @relation("BatchStudents")
+  Fee                 Fee[]
+  TestResult          TestResult[]
+  Attendance          Attendance[]
+  Homeworks           Homework[]
+  HomeworkSubmissions HomeworkSubmission[]
+  Documents           Document[]
+}
+
+model Exam {
+  id          String       @id @default(cuid())
+  title       String
+  subjectId   String?
+  batchId     String?
+  total_marks Float
+  test_date   String
+  isPublished Boolean      @default(false)
+  Subject     Subject?     @relation(fields: [subjectId], references: [id])
+  TestResult  TestResult[]
+}
+
+model TestResult {
+  id         String  @id @default(cuid())
+  student_id String
+  test_id    String
+  marks      Float
+  Student    Student @relation(fields: [student_id], references: [id])
+  Exam       Exam    @relation(fields: [test_id], references: [id])
+}
+
+model Homework {
+  id         String   @id @default(cuid())
+  title      String
+  subject    String
+  dueDate    String
+  status     String   @default("Pending")
+  score      Float?
+  student_id String
+  Student    Student  @relation(fields: [student_id], references: [id])
+}
+
+model HomeworkAssignment {
+  id           String               @id @default(cuid())
+  title        String
+  subject      String
+  dueDate      String
+  instructions String?
+  batchId      String?
+  assignedBy   String
+  createdAt    DateTime             @default(now())
+  Batch        Batch?               @relation("BatchHomework", fields: [batchId], references: [id])
+  Submissions  HomeworkSubmission[]
+}
+
+model HomeworkSubmission {
+  id           String             @id @default(cuid())
+  assignmentId String
+  studentId    String
+  status       String             @default("Pending")
+  score        Float?
+  submittedAt  DateTime?
+  Assignment   HomeworkAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  Student      Student            @relation(fields: [studentId], references: [id])
+}
