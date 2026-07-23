@@ -3,7 +3,7 @@
  * All backend requests should go through these helpers.
  */
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3005';
+const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || '';
 
 async function request<T>(
   endpoint: string,

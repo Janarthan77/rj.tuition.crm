@@ -15,7 +15,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const userRole = session?.user?.role || '';
 
   const { settings: tuitionSettings, loading: settingsLoading } = useTuitionSettings();
-  const centerName = tuitionSettings?.name || 'My Tuition';
+  const centerName = tuitionSettings?.name || 'RJ Tuition crm';
   const logoUrl = tuitionSettings?.logoUrl || null;
 
   const handleLogout = () => {
