@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyAuth } from '@/lib/auth';
+import { verifyAuth, resolveOwnerId } from '@/lib/auth';
 
 export async function GET(request: Request) {
   try {
@@ -8,13 +8,25 @@ export async function GET(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
+    const ownerId = resolveOwnerId(decoded);
     const where: any = {};
 
-    if (role === 'teacher') {
-      // Teachers see only their own batches
+    if (role === 'admin') {
+      if (ownerId) {
+        where.OR = [
+          { ownerId: ownerId },
+          { ownerId: null }
+        ];
+      }
+    } else if (role === 'teacher') {
       where.teacherId = decoded.id as string;
+      if (ownerId) {
+        where.OR = [
+          { ownerId: ownerId },
+          { ownerId: null }
+        ];
+      }
     } else if (role === 'student') {
-      // Students see batches they are enrolled in
       const student = await prisma.student.findFirst({
         where: { userId: decoded.id as string },
         include: { Batches: { select: { id: true } } }
@@ -22,10 +34,14 @@ export async function GET(request: Request) {
       if (!student) return NextResponse.json({ batches: [] });
       where.id = { in: student.Batches.map((b: any) => b.id) };
     } else if (role === 'parent') {
-      // Parents: blocked from batch management view (❌ per matrix)
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    } else if (role === 'superadmin') {
+      const { searchParams } = new URL(request.url);
+      const queryOwnerId = searchParams.get('ownerId');
+      if (queryOwnerId) {
+        where.ownerId = queryOwnerId;
+      }
     }
-    // owner/admin see all
 
     const batches = await prisma.batch.findMany({
       where,
@@ -38,7 +54,23 @@ export async function GET(request: Request) {
       orderBy: { name: 'asc' }
     });
 
-    return NextResponse.json({ batches });
+    // Directly fetch fee column values from PostgreSQL DB to ensure fee is always included
+    let feeMap = new Map<string, number>();
+    try {
+      const batchFees = await prisma.$queryRawUnsafe<any[]>(`SELECT "id", "fee" FROM "Batch"`);
+      batchFees.forEach((bf: any) => {
+        if (bf.id) feeMap.set(bf.id, bf.fee ?? 1500);
+      });
+    } catch (err) {
+      console.error('Error fetching raw fees:', err);
+    }
+
+    const enrichedBatches = batches.map((b: any) => ({
+      ...b,
+      fee: feeMap.has(b.id) ? feeMap.get(b.id) : (b.fee ?? 1500)
+    }));
+
+    return NextResponse.json({ batches: enrichedBatches });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -50,23 +82,39 @@ export async function POST(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    if (!['owner', 'admin'].includes(role)) {
-      return NextResponse.json({ error: 'Forbidden: Only owners can create batches.' }, { status: 403 });
+    if (!['admin'].includes(role)) {
+      return NextResponse.json({ error: 'Forbidden: Only admins can create batches.' }, { status: 403 });
     }
 
     const body = await request.json();
-    const { name, timings, capacity, teacherId, subjectId } = body;
+    const { name, timings, capacity, teacherId, subjectId, fee } = body;
 
     if (!name || !timings) {
       return NextResponse.json({ error: 'Missing required fields: name, timings' }, { status: 400 });
     }
 
-    const ownerId = decoded.id as string;
-    const batch = await prisma.batch.create({
-      data: { name, timings, capacity: capacity || 30, teacherId, subjectId, ownerId },
-      include: { Teacher: { select: { name: true } }, Subject: { select: { name: true } } }
-    });
+    const ownerId = resolveOwnerId(decoded) || (decoded.id as string);
+    const numericFee = fee !== undefined ? (parseFloat(fee) || 1500) : 1500;
 
+    const batch = await prisma.batch.create({
+      data: { 
+        name, 
+        timings, 
+        capacity: capacity || 30, 
+        teacherId, 
+        subjectId, 
+        ownerId
+      },
+      include: { Teacher: { select: { name: true } }, Subject: { select: { name: true } } }
+    }) as any;
+
+    try {
+      await prisma.$executeRawUnsafe(`UPDATE "Batch" SET "fee" = $1 WHERE "id" = $2`, numericFee, batch.id);
+    } catch (e) {
+      console.error('Error setting fee on create:', e);
+    }
+
+    batch.fee = numericFee;
     return NextResponse.json({ batch }, { status: 201 });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -79,16 +127,84 @@ export async function PUT(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    if (!['owner', 'admin'].includes(role)) {
-      return NextResponse.json({ error: 'Forbidden: Only owners can edit batches.' }, { status: 403 });
+    if (!['admin', 'superadmin'].includes(role)) {
+      return NextResponse.json({ error: 'Forbidden: Only admins can edit batches.' }, { status: 403 });
     }
 
     const body = await request.json();
-    const { id, ...data } = body;
+    const { id, name, timings, capacity, teacherId, subjectId, fee } = body;
     if (!id) return NextResponse.json({ error: 'Missing batch id' }, { status: 400 });
 
-    const batch = await prisma.batch.update({ where: { id }, data });
-    return NextResponse.json({ batch });
+    const ownerId = resolveOwnerId(decoded) || (decoded.id as string);
+    const existing = await prisma.batch.findUnique({ where: { id } });
+    if (!existing || (role !== 'superadmin' && existing.ownerId && existing.ownerId !== ownerId)) {
+      return NextResponse.json({ error: 'Batch not found or unauthorized' }, { status: 404 });
+    }
+
+    const dataToUpdate: any = {};
+    if (name !== undefined) dataToUpdate.name = name;
+    if (timings !== undefined) dataToUpdate.timings = timings;
+    if (capacity !== undefined) dataToUpdate.capacity = Number(capacity);
+    if (teacherId !== undefined) dataToUpdate.teacherId = teacherId || null;
+    if (subjectId !== undefined) dataToUpdate.subjectId = subjectId || null;
+    if (!existing.ownerId) dataToUpdate.ownerId = ownerId;
+
+    if (Object.keys(dataToUpdate).length > 0) {
+      await prisma.batch.update({
+        where: { id },
+        data: dataToUpdate
+      });
+    }
+
+    let numericFee = 1500;
+    if (fee !== undefined) {
+      numericFee = parseFloat(fee) || 0;
+      await prisma.$executeRawUnsafe(`UPDATE "Batch" SET "fee" = $1 WHERE "id" = $2`, numericFee, id);
+    } else {
+      try {
+        const [feeRow] = await prisma.$queryRawUnsafe<any[]>(`SELECT "fee" FROM "Batch" WHERE "id" = $1`, id);
+        if (feeRow && feeRow.fee !== undefined) numericFee = feeRow.fee;
+      } catch (e) {}
+    }
+
+    const updatedBatch = await prisma.batch.findUnique({
+      where: { id },
+      include: { Teacher: { select: { name: true } }, Subject: { select: { name: true } } }
+    }) as any;
+
+    if (updatedBatch) {
+      updatedBatch.fee = numericFee;
+    }
+
+    return NextResponse.json({ batch: updatedBatch });
+  } catch (error: any) {
+    console.error('Error updating batch:', error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    let decoded;
+    try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
+
+    const role = decoded.role as string;
+    if (!['admin'].includes(role)) {
+      return NextResponse.json({ error: 'Forbidden: Only admins can delete batches.' }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+    if (!id) return NextResponse.json({ error: 'Missing batch id' }, { status: 400 });
+
+    const ownerId = resolveOwnerId(decoded) || (decoded.id as string);
+    const existing = await prisma.batch.findUnique({ where: { id } });
+    if (!existing || (role !== 'superadmin' && existing.ownerId && existing.ownerId !== ownerId)) {
+      return NextResponse.json({ error: 'Batch not found or unauthorized' }, { status: 404 });
+    }
+
+    await prisma.batch.delete({ where: { id } });
+    return NextResponse.json({ success: true });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

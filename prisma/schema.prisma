@@ -7,27 +7,36 @@ datasource db {
 }
 
 model User {
-  id              String           @id @default(cuid())
-  name            String
-  email           String           @unique
-  mobile          String
-  password        String
-  role            String
-  plan            String           @default("Pro Plan")
-  planStartDate   DateTime         @default(now())
-  planEndDate     DateTime?
-  isActive        Boolean          @default(true)
-  features        UserFeature[]
-  students        Student[]        @relation("TeacherStudents")
-  parentProfile   Parent?          @relation("ParentUser")
-  studentProfile  Student?         @relation("StudentUser")
-  ownerId         String?
-  owner           User?            @relation("OwnerTeachers", fields: [ownerId], references: [id])
-  teachers        User[]           @relation("OwnerTeachers")
-  Batches         Batch[]          @relation("TeacherBatches")
-  Transactions    Transaction[]
-  TuitionSettings TuitionSettings? @relation("OwnerSettings")
-  UploadedNotes   Note[]           @relation("NoteUploader")
+  id               String           @id @default(cuid())
+  name             String
+  email            String           @unique
+  mobile           String
+  whatsapp         String?
+  password         String
+  role             String
+  plan             String           @default("Pro Plan")
+  planStartDate    DateTime         @default(now())
+  planEndDate      DateTime?
+  isActive         Boolean          @default(true)
+  baseSalary       Float?           @default(25000)
+  allowance        Float?           @default(2000)
+  paymentMode      String?          @default("Bank Transfer")
+  qualification    String?          @default("M.Sc / B.Ed")
+  address          String?
+  rating           Float?           @default(4.9)
+  performanceNotes String?          @default("Teacher consistently meets course curriculum goals and maintains high student engagement.")
+  features         UserFeature[]
+  students         Student[]        @relation("TeacherStudents")
+  parentProfile    Parent?          @relation("ParentUser")
+  studentProfile   Student?         @relation("StudentUser")
+  ownerId          String?
+  owner            User?            @relation("OwnerTeachers", fields: [ownerId], references: [id])
+  teachers         User[]           @relation("OwnerTeachers")
+  subjects         Subject[]        @relation("OwnerSubjects")
+  Batches          Batch[]          @relation("TeacherBatches")
+  Transactions     Transaction[]
+  TuitionSettings  TuitionSettings? @relation("OwnerSettings")
+  UploadedNotes    Note[]           @relation("NoteUploader")
 }
 
 model UserFeature {
@@ -43,6 +52,8 @@ model Subject {
   id          String   @id @default(cuid())
   name        String
   description String?
+  ownerId     String?
+  owner       User?    @relation("OwnerSubjects", fields: [ownerId], references: [id], onDelete: Cascade)
   Batches     Batch[]
   Exams       Exam[]
 }
@@ -52,6 +63,7 @@ model Batch {
   name                String
   timings             String
   capacity            Int                  @default(30)
+  fee                 Float?               @default(1500)
   teacherId           String?
   subjectId           String?
   ownerId             String?
@@ -96,10 +108,12 @@ model Fee {
 model Transaction {
   id          String   @id @default(cuid())
   type        String
+  category    String?
   amount      Float
   date        DateTime @default(now())
   description String
   userId      String?
+  ownerId     String?
   User        User?    @relation(fields: [userId], references: [id])
 }
 
@@ -139,13 +153,17 @@ model Document {
 }
 
 model TuitionSettings {
-  id           String  @id @default(cuid())
-  ownerId      String  @unique
-  name         String
-  logoUrl      String?
-  academicYear String
-  holidays     String?
-  User         User    @relation("OwnerSettings", fields: [ownerId], references: [id])
+  id             String  @id @default(cuid())
+  ownerId        String  @unique
+  name           String
+  logoUrl        String?
+  academicYear   String
+  termStartDate  String?
+  termEndDate    String?
+  classDuration  String?
+  operatingHours String?
+  holidays       String?
+  User           User    @relation("OwnerSettings", fields: [ownerId], references: [id], onDelete: Cascade)
 }
 
 model Note {

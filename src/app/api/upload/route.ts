@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { verifyAuth } from '@/lib/auth';
+import { verifyAuth, resolveOwnerId } from '@/lib/auth';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import crypto from 'crypto';
 
@@ -21,12 +21,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (decoded.role !== 'owner' && decoded.role !== 'admin') {
+    if (!['admin', 'teacher', 'superadmin'].includes(decoded.role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const ownerId = resolveOwnerId(decoded) || decoded.id;
+    if (!ownerId) {
+      return NextResponse.json({ error: 'Owner ID not found' }, { status: 400 });
     }
 
     const formData = await request.formData();
     const file = formData.get('file') as File;
+    const customFolder = (formData.get('folder') as string) || 'documents';
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
@@ -35,9 +41,9 @@ export async function POST(request: Request) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     
-    // Generate unique filename
-    const fileExtension = file.name.split('.').pop() || 'png';
-    const fileName = `logos/${crypto.randomUUID()}.${fileExtension}`;
+    // Clean original filename and generate key under ownerId folder in Cloudflare R2
+    const cleanOriginalName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+    const fileName = `${ownerId}/${customFolder}/${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${cleanOriginalName}`;
 
     const command = new PutObjectCommand({
       Bucket: process.env.R2_BUCKET_NAME,
@@ -48,12 +54,12 @@ export async function POST(request: Request) {
 
     await s3Client.send(command);
 
-    // Return the public URL
+    // Return the public Cloudflare R2 URL link to be stored in the DB table
     const publicUrl = `${process.env.R2_PUBLIC_URL}/${fileName}`;
 
-    return NextResponse.json({ url: publicUrl });
+    return NextResponse.json({ url: publicUrl, key: fileName });
   } catch (error) {
-    console.error('Error uploading file:', error);
-    return NextResponse.json({ error: 'Failed to upload file' }, { status: 500 });
+    console.error('Error uploading file to Cloudflare R2:', error);
+    return NextResponse.json({ error: 'Failed to upload file to Cloudflare R2' }, { status: 500 });
   }
 }

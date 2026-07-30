@@ -11,7 +11,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const ownerId = decoded.role === 'owner' ? decoded.id : decoded.ownerId;
+    const ownerId = decoded.role === 'admin' ? decoded.id : decoded.ownerId;
     
     if (!ownerId) {
       return NextResponse.json({ error: 'Owner ID not found for this user' }, { status: 400 });
@@ -26,7 +26,11 @@ export async function GET(request: Request) {
         data: {
           ownerId,
           name: 'My Tuition Center',
-          academicYear: '2026-2027'
+          academicYear: '2026-2027',
+          classDuration: '60',
+          operatingHours: '08:00-20:00',
+          termStartDate: '2026-07-01',
+          termEndDate: '2026-12-31'
         }
       });
     }
@@ -47,26 +51,35 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (decoded.role !== 'owner') {
-      return NextResponse.json({ error: 'Forbidden. Only owners can update settings.' }, { status: 403 });
+    if (decoded.role !== 'admin') {
+      return NextResponse.json({ error: 'Forbidden. Only admins can update settings.' }, { status: 403 });
     }
 
+    const ownerId = decoded.id;
     const body = await request.json();
-    const { name, logoUrl, academicYear, holidays } = body;
+    const { name, logoUrl, academicYear, termStartDate, termEndDate, classDuration, operatingHours, holidays } = body;
 
     const settings = await prisma.tuitionSettings.upsert({
-      where: { ownerId: decoded.id },
+      where: { ownerId },
       update: {
         name: name !== undefined ? name : undefined,
         logoUrl: logoUrl !== undefined ? logoUrl : undefined,
         academicYear: academicYear !== undefined ? academicYear : undefined,
+        termStartDate: termStartDate !== undefined ? termStartDate : undefined,
+        termEndDate: termEndDate !== undefined ? termEndDate : undefined,
+        classDuration: classDuration !== undefined ? classDuration : undefined,
+        operatingHours: operatingHours !== undefined ? operatingHours : undefined,
         holidays: holidays !== undefined ? holidays : undefined,
       },
       create: {
-        ownerId: decoded.id,
+        ownerId,
         name: name || 'My Tuition Center',
         logoUrl,
         academicYear: academicYear || '2026-2027',
+        termStartDate: termStartDate || '2026-07-01',
+        termEndDate: termEndDate || '2026-12-31',
+        classDuration: classDuration || '60',
+        operatingHours: operatingHours || '08:00-20:00',
         holidays
       }
     });

@@ -8,12 +8,12 @@ export async function POST(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    if (!['student', 'owner', 'admin'].includes(role)) {
+    if (!['student', 'admin', 'teacher', 'superadmin'].includes(role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const body = await request.json();
-    const { assignmentId, studentId } = body;
+    const { assignmentId, studentId, status, score } = body;
     if (!assignmentId || !studentId) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
@@ -26,11 +26,31 @@ export async function POST(request: Request) {
       }
     }
 
-    const submission = await prisma.homeworkSubmission.upsert({
-      where: { id: assignmentId + '_' + studentId },
-      update: { status: 'Submitted', submittedAt: new Date() },
-      create: { assignmentId, studentId, status: 'Submitted', submittedAt: new Date() }
+    const existing = await prisma.homeworkSubmission.findFirst({
+      where: { assignmentId, studentId }
     });
+
+    let submission;
+    if (existing) {
+      submission = await prisma.homeworkSubmission.update({
+        where: { id: existing.id },
+        data: {
+          status: status || 'Completed',
+          score: score !== undefined ? Number(score) : existing.score,
+          submittedAt: new Date()
+        }
+      });
+    } else {
+      submission = await prisma.homeworkSubmission.create({
+        data: {
+          assignmentId,
+          studentId,
+          status: status || 'Completed',
+          score: score !== undefined ? Number(score) : null,
+          submittedAt: new Date()
+        }
+      });
+    }
 
     return NextResponse.json({ submission }, { status: 201 });
   } catch (error) {

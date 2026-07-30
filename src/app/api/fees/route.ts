@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyAuth } from '@/lib/auth';
+import { verifyAuth, resolveOwnerId } from '@/lib/auth';
 import { sendWhatsAppMessage } from '@/lib/whatsapp';
 
 export async function GET(request: Request) {
@@ -9,6 +9,13 @@ export async function GET(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
+    const ownerId = resolveOwnerId(decoded);
+
+    const ownerFilter = ownerId ? [
+      { User: { id: ownerId } },
+      { User: { ownerId: ownerId } }
+    ] : [];
+
     const where: any = {};
 
     if (role === 'student') {
@@ -23,12 +30,20 @@ export async function GET(request: Request) {
       const batches = await prisma.batch.findMany({ where: { teacherId: decoded.id as string }, include: { Students: { select: { id: true } } } });
       const studentIds = batches.flatMap((b: any) => b.Students.map((s: any) => s.id));
       where.student_id = { in: studentIds };
+    } else if (ownerFilter.length > 0) {
+      where.Student = { OR: ownerFilter };
     }
-    // owner/admin see all
 
     const fees = await prisma.fee.findMany({
       where,
-      include: { Student: true },
+      include: { 
+        Student: { 
+          include: { 
+            Parent: true,
+            Batches: { select: { name: true } }
+          } 
+        } 
+      },
       orderBy: { payment_date: 'desc' }
     });
 
@@ -45,24 +60,41 @@ export async function POST(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    if (!['owner', 'admin'].includes(role)) {
-      return NextResponse.json({ error: 'Forbidden: Only owners can manage fees.' }, { status: 403 });
+    if (!['admin', 'superadmin'].includes(role)) {
+      return NextResponse.json({ error: 'Forbidden: Only admins can manage fees.' }, { status: 403 });
     }
 
     const body = await request.json();
     const { student_id, amount, paid_amount, due_amount, payment_date } = body;
 
-    if (!student_id || amount === undefined || paid_amount === undefined || due_amount === undefined) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    if (!student_id || amount === undefined || paid_amount === undefined) {
+      return NextResponse.json({ error: 'Missing required fields: student_id, amount, paid_amount' }, { status: 400 });
     }
 
+    const calculatedDue = due_amount !== undefined ? Number(due_amount) : Math.max(0, Number(amount) - Number(paid_amount));
+    const paymentDateStr = payment_date || new Date().toISOString().split('T')[0];
+
     const fee = await prisma.fee.create({
-      data: { student_id, amount, paid_amount, due_amount, payment_date },
-      include: { Student: { include: { Parent: true } } }
+      data: { 
+        student_id, 
+        amount: Number(amount), 
+        paid_amount: Number(paid_amount), 
+        due_amount: calculatedDue, 
+        payment_date: paymentDateStr 
+      },
+      include: { 
+        Student: { 
+          include: { 
+            Parent: true,
+            Batches: { select: { name: true } }
+          } 
+        } 
+      }
     });
 
+    // Send WhatsApp notification if parent mobile is available
     if (fee.Student?.Parent?.mobile) {
-      const message = `Vanakkam. This is a fee update for ${fee.Student.student_name}. Total: ₹${amount}, Paid: ₹${paid_amount}, Due: ₹${due_amount}. Thank you.`;
+      const message = `Vanakkam. Fee payment recorded for ${fee.Student.student_name}. Total: ₹${amount}, Paid: ₹${paid_amount}, Due: ₹${calculatedDue}. Thank you.`;
       sendWhatsAppMessage(fee.Student.Parent.mobile, message).catch(console.error);
     }
 
@@ -70,5 +102,46 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Error creating fee:', error);
     return NextResponse.json({ error: 'Failed to create fee' }, { status: 500 });
+  }
+}
+
+export async function PUT(request: Request) {
+  try {
+    let decoded;
+    try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
+
+    const role = decoded.role as string;
+    if (!['admin', 'superadmin'].includes(role)) {
+      return NextResponse.json({ error: 'Forbidden: Only admins can edit fee payments.' }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const { id, amount, paid_amount, due_amount, payment_date } = body;
+    if (!id) return NextResponse.json({ error: 'Missing fee id' }, { status: 400 });
+
+    const calculatedDue = due_amount !== undefined ? Number(due_amount) : Math.max(0, Number(amount) - Number(paid_amount));
+
+    const updatedFee = await prisma.fee.update({
+      where: { id },
+      data: {
+        ...(amount !== undefined && { amount: Number(amount) }),
+        ...(paid_amount !== undefined && { paid_amount: Number(paid_amount) }),
+        due_amount: calculatedDue,
+        ...(payment_date && { payment_date })
+      },
+      include: { 
+        Student: { 
+          include: { 
+            Parent: true,
+            Batches: { select: { name: true } }
+          } 
+        } 
+      }
+    });
+
+    return NextResponse.json({ fee: updatedFee });
+  } catch (error) {
+    console.error('Error updating fee:', error);
+    return NextResponse.json({ error: 'Failed to update fee' }, { status: 500 });
   }
 }

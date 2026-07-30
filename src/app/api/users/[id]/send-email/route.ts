@@ -7,7 +7,17 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    await verifyAuth(request);
+    let decoded;
+    try {
+      decoded = await verifyAuth(request);
+    } catch (e) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const role = decoded.role as string;
+    if (role !== 'superadmin' && role !== 'admin') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     const { id } = await context.params;
 
     const user = await prisma.user.findUnique({

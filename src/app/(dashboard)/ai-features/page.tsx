@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Sparkles, 
@@ -18,6 +20,18 @@ import {
 } from 'lucide-react';
 
 export default function AIFeaturesPage() {
+  const { data: session } = useSession();
+  const router = useRouter();
+  const userRole = session?.user?.role;
+
+  useEffect(() => {
+    if (userRole && !['admin', 'superadmin'].includes(userRole)) {
+      if (userRole === 'parent') router.replace('/parent');
+      else if (userRole === 'student') router.replace('/student');
+      else router.replace('/');
+    }
+  }, [userRole, router]);
+
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
 

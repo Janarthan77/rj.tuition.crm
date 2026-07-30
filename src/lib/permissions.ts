@@ -1,9 +1,16 @@
 /**
  * Centralized role permission map.
  * Use this to gate UI elements and inform API route guards.
+ *
+ * Role hierarchy:
+ *   superadmin  – platform-level control (all permissions)
+ *   admin       – tuition-center owner (full center management)
+ *   teacher     – under admin
+ *   parent      – under admin
+ *   student     – under admin
  */
 
-export type Role = 'owner' | 'teacher' | 'parent' | 'student' | 'admin';
+export type Role = 'superadmin' | 'admin' | 'teacher' | 'parent' | 'student';
 
 export type Permission =
   | 'dashboard:view'
@@ -47,21 +54,23 @@ export type Permission =
   | 'settings:view'
   | 'settings:edit';
 
+const ALL_PERMISSIONS: Permission[] = [
+  'dashboard:view',
+  'students:view_all', 'students:view_self', 'students:view_child', 'students:create', 'students:edit', 'students:delete',
+  'teachers:view_all', 'teachers:create', 'teachers:edit', 'teachers:delete',
+  'batches:view', 'batches:create', 'batches:edit',
+  'attendance:view', 'attendance:mark', 'attendance:edit',
+  'fees:view', 'fees:pay', 'fees:manage',
+  'homework:view', 'homework:submit', 'homework:assign', 'homework:grade',
+  'notes:view', 'notes:upload', 'notes:delete',
+  'exams:view', 'exams:create', 'exams:grade', 'exams:publish',
+  'reports:view_all', 'reports:view_limited', 'reports:view_child', 'reports:view_self',
+  'ai:full', 'ai:limited', 'ai:study_assistant',
+  'settings:view', 'settings:edit',
+];
+
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
-  owner: [
-    'dashboard:view',
-    'students:view_all', 'students:create', 'students:edit', 'students:delete',
-    'teachers:view_all', 'teachers:create', 'teachers:edit', 'teachers:delete',
-    'batches:view', 'batches:create', 'batches:edit',
-    'attendance:view', 'attendance:mark', 'attendance:edit',
-    'fees:view', 'fees:manage',
-    'homework:view', 'homework:assign', 'homework:grade',
-    'notes:view', 'notes:upload', 'notes:delete',
-    'exams:view', 'exams:create', 'exams:grade', 'exams:publish',
-    'reports:view_all',
-    'ai:full',
-    'settings:view', 'settings:edit',
-  ],
+  superadmin: ALL_PERMISSIONS,
   admin: [
     'dashboard:view',
     'students:view_all', 'students:create', 'students:edit', 'students:delete',

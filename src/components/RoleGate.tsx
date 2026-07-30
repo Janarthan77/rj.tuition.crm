@@ -14,6 +14,7 @@ interface RoleGateProps {
 
 /**
  * Conditionally renders children based on the current user's role permissions.
+ * Superadmin always has access to everything.
  *
  * Usage:
  *   <RoleGate permission="students:create">
@@ -23,6 +24,11 @@ interface RoleGateProps {
 export default function RoleGate({ permission, fallback = null, children }: RoleGateProps) {
   const { data: session } = useSession();
   const role = session?.user?.role || '';
+
+  // Superadmin bypasses all permission checks
+  if (role === 'superadmin') {
+    return <>{children}</>;
+  }
 
   if (!hasPermission(role, permission)) {
     return <>{fallback}</>;

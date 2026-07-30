@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Loader2, ArrowLeft, ShieldAlert } from 'lucide-react';
 import Cookies from 'js-cookie';
 import { useRouter, useParams } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 
 type UserFeature = {
@@ -30,11 +31,22 @@ type User = {
 };
 
 export default function UserDetail() {
+  const { data: session } = useSession();
+  const router = useRouter();
+  const userRole = session?.user?.role;
+
+  useEffect(() => {
+    if (userRole && !['superadmin'].includes(userRole)) {
+      if (userRole === 'parent') router.replace('/parent');
+      else if (userRole === 'student') router.replace('/student');
+      else router.replace('/');
+    }
+  }, [userRole, router]);
+
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
-  const router = useRouter();
   const params = useParams();
 
   useEffect(() => {
@@ -217,12 +229,12 @@ export default function UserDetail() {
               <div>
                 <p className="text-sm text-gray-500 mb-1">Role</p>
                 <select
-                  value={user.role.toLowerCase() === 'admin' ? 'owner' : user.role.toLowerCase()}
+                  value={user.role.toLowerCase() === 'admin' ? 'admin' : user.role.toLowerCase()}
                   onChange={(e) => setUser({ ...user, role: e.target.value })}
                   className="bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-sm font-medium text-heading focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent w-40 capitalize"
                 >
                   <option value="teacher">Teacher</option>
-                  <option value="owner">Owner</option>
+                  <option value="admin">Admin</option>
                 </select>
               </div>
               <div>
@@ -268,10 +280,10 @@ export default function UserDetail() {
               </div>
               <div>
                 <p className="text-sm text-gray-500">
-                  {user?.role === 'Owner' ? 'Assigned Teachers' : 'Assigned Students'}
+                  {user?.role === 'Admin' ? 'Assigned Teachers' : 'Assigned Students'}
                 </p>
                 <p className="font-medium text-heading">
-                  {user?.role === 'Owner' ? assignedTeachersCount : assignedStudentsCount}
+                  {user?.role === 'Admin' ? assignedTeachersCount : assignedStudentsCount}
                 </p>
               </div>
               <div className="col-span-1 md:col-span-2 mt-4 p-4 bg-blue-50 rounded-xl border border-blue-100">

@@ -39,7 +39,7 @@ export const api = {
   // --- Batches ---
   getBatches:  () => request<any>('/api/batches'),
   createBatch: (data: any) => request<any>('/api/batches', { method: 'POST', body: JSON.stringify(data) }),
-  updateBatch: (id: string, data: any) => request<any>(`/api/batches/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  updateBatch: (data: any) => request<any>('/api/batches', { method: 'PUT', body: JSON.stringify(data) }),
 
   // --- Attendance ---
   getAttendance: (params?: string) => request<any>(`/api/attendance${params ? '?' + params : ''}`),
@@ -51,6 +51,8 @@ export const api = {
   getFees: (studentId?: string) => request<any>(`/api/fees${studentId ? '?student_id=' + studentId : ''}`),
   getFeeStats: () => request<any>('/api/fees/stats'),
   collectFee: (data: any) => request<any>('/api/fees', { method: 'POST', body: JSON.stringify(data) }),
+  createFee: (data: any) => request<any>('/api/fees', { method: 'POST', body: JSON.stringify(data) }),
+  updateFee: (data: any) => request<any>('/api/fees', { method: 'PUT', body: JSON.stringify(data) }),
 
   // --- Expenses ---
   getExpenses: () => request<any>('/api/expenses'),
@@ -64,15 +66,21 @@ export const api = {
   createAnnouncement: (data: any) => request<any>('/api/announcements', { method: 'POST', body: JSON.stringify(data) }),
 
   // --- Subjects ---
-  getSubjects: () => request<any>('/api/subjects'),
+  getSubjects:   () => request<any>('/api/subjects'),
+  createSubject: (data: { name: string; description?: string }) => request<any>('/api/subjects', { method: 'POST', body: JSON.stringify(data) }),
+  updateSubject: (data: { id: string; name: string; description?: string }) => request<any>('/api/subjects', { method: 'PUT', body: JSON.stringify(data) }),
+  deleteSubject: (id: string) => request<any>(`/api/subjects?id=${id}`, { method: 'DELETE' }),
 
   // --- Holidays ---
-  getHolidays: () => request<any>('/api/holidays'),
+  getHolidays:   () => request<any>('/api/holidays'),
+  createHoliday: (data: { name: string; date: string }) => request<any>('/api/holidays', { method: 'POST', body: JSON.stringify(data) }),
+  deleteHoliday: (id: string) => request<any>(`/api/holidays?id=${id}`, { method: 'DELETE' }),
 
   // --- Homework ---
   getHomework:    () => request<any>('/api/homework'),
   createHomework: (data: any) => request<any>('/api/homework', { method: 'POST', body: JSON.stringify(data) }),
   submitHomework: (data: any) => request<any>('/api/homework/submit', { method: 'POST', body: JSON.stringify(data) }),
+  deleteHomework: (id: string) => request<any>(`/api/homework?id=${id}`, { method: 'DELETE' }),
 
   // --- Notes ---
   getNotes:    () => request<any>('/api/notes'),
@@ -82,6 +90,8 @@ export const api = {
   // --- Exams ---
   getExams:    () => request<any>('/api/exams'),
   createExam:  (data: any) => request<any>('/api/exams', { method: 'POST', body: JSON.stringify(data) }),
+  updateExam:  (data: any) => request<any>('/api/exams', { method: 'PUT', body: JSON.stringify(data) }),
+  deleteExam:  (id: string) => request<any>(`/api/exams?id=${id}`, { method: 'DELETE' }),
 
   // --- Settings ---
   getSettings:    () => request<any>('/api/settings'),

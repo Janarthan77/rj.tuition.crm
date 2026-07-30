@@ -1,53 +1,109 @@
 "use client";
 
-import React, { useState } from 'react';
-import RoleGate from '@/components/RoleGate';
+import React, { useState, useEffect, useRef } from 'react';
+import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Users, 
+  GraduationCap, 
   Search, 
   Plus, 
   MoreVertical, 
-  Edit2, 
+  FileText, 
+  Download, 
   Trash2, 
-  Eye,
-  GraduationCap,
-  FileText,
-  UserCheck,
-  RefreshCw,
-  Upload,
-  X,
-  Phone,
-  Mail,
-  MapPin,
-  Calendar,
-  ShieldAlert
+  Edit, 
+  Phone, 
+  Mail, 
+  MapPin, 
+  Calendar, 
+  CheckCircle, 
+  X, 
+  Upload, 
+  UserCheck, 
+  ShieldAlert,
+  Loader2,
+  BookOpen,
+  UserPlus
 } from 'lucide-react';
-
 import { api } from '@/lib/api';
-export default function StudentManagementPage() {
+
+export default function StudentsPage() {
+  const { data: session } = useSession();
+  const router = useRouter();
+  const userRole = session?.user?.role;
+
+  useEffect(() => {
+    if (userRole && !['admin', 'teacher', 'parent', 'student', 'superadmin'].includes(userRole)) {
+      if (userRole === 'parent') router.replace('/parent');
+      else if (userRole === 'student') router.replace('/student');
+      else router.replace('/');
+    }
+  }, [userRole, router]);
+
+  const [activeTab, setActiveTab] = useState('profile');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'add' | 'view'>('add');
-  const [activeTab, setActiveTab] = useState('profile');
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
   const [isEditMode, setIsEditMode] = useState(false);
+  
   const [students, setStudents] = useState<any[]>([]);
+  const [batches, setBatches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  React.useEffect(() => {
-    const fetchStudents = async () => {
-      try {
-        setLoading(true);
-        const res = await api.getStudents();
-        const studentUsers = (res.users || []).filter((u: any) => u.role === 'student');
-        setStudents(studentUsers);
-      } catch (err) {
-        console.error("Failed to fetch students", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchStudents();
+  // Profile Form State
+  const [nameInput, setNameInput] = useState('');
+  const [dobInput, setDobInput] = useState('');
+  const [addressInput, setAddressInput] = useState('');
+  const [mobileInput, setMobileInput] = useState('');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('Student@123');
+
+  // Parent Details State
+  const [allParents, setAllParents] = useState<any[]>([]);
+  const [existingParentId, setExistingParentId] = useState('');
+  const [parentNameInput, setParentNameInput] = useState('');
+  const [relationshipInput, setRelationshipInput] = useState('Father');
+  const [parentPhoneInput, setParentPhoneInput] = useState('');
+  const [parentEmailInput, setParentEmailInput] = useState('');
+  const [isLinkParentModalOpen, setIsLinkParentModalOpen] = useState(false);
+  const [parentSearchTerm, setParentSearchTerm] = useState('');
+
+  // Batch & Academics Multi-Batch State
+  const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
+
+  // Documents State
+  const [documents, setDocuments] = useState<any[]>([]);
+  const docFileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const fetchInitialData = async () => {
+    try {
+      setLoading(true);
+      const [studentRes, batchRes, parentRes] = await Promise.all([
+        api.getStudents(),
+        api.getBatches().catch(() => ({ batches: [] })),
+        api.getParents().catch(() => ({ users: [] }))
+      ]);
+      const studentUsers = (studentRes.users || []).filter((u: any) => u.role === 'student');
+      const parentUsers = (parentRes.users || []).filter((u: any) => u.role === 'parent');
+      setStudents(studentUsers);
+      setBatches(batchRes.batches || []);
+      setAllParents(parentUsers);
+    } catch (err) {
+      console.error("Failed to fetch student data", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchInitialData();
   }, []);
 
   const openStudentModal = (mode: 'add' | 'view', student: any = null) => {
@@ -55,135 +111,246 @@ export default function StudentManagementPage() {
     setSelectedStudent(student);
     setIsEditMode(mode === 'add');
     setActiveTab('profile');
+
+    if (mode === 'add') {
+      setNameInput('');
+      setDobInput('');
+      setAddressInput('');
+      setMobileInput('');
+      setEmailInput('');
+      setPasswordInput('Student@123');
+      setExistingParentId('');
+      setParentNameInput('');
+      setRelationshipInput('Father');
+      setParentPhoneInput('');
+      setParentEmailInput('');
+      setSelectedBatchIds(batches.length > 0 ? [batches[0].id] : []);
+      setDocuments([]);
+    } else if (student) {
+      setNameInput(student.name || '');
+      setDobInput(student.studentProfile?.admission_date || '');
+      setAddressInput(student.studentProfile?.class_name || student.address || '');
+      setMobileInput(student.mobile || '');
+      setEmailInput(student.email || '');
+      const pProfile = student.studentProfile?.Parent;
+      setExistingParentId(pProfile?.id || '');
+      setParentNameInput(pProfile?.name || '');
+      setRelationshipInput('Father');
+      setParentPhoneInput(pProfile?.mobile || student.mobile || '');
+      
+      const pUserEmail = pProfile?.User?.email || 
+        allParents.find((p: any) => p.parentProfile?.id === pProfile?.id || p.id === pProfile?.userId || (pProfile?.name && p.name === pProfile?.name))?.email || 
+        '';
+      setParentEmailInput(pUserEmail);
+
+      const sBatches = student.studentProfile?.Batches || student.Batches || [];
+      setSelectedBatchIds(sBatches.map((b: any) => b.id));
+
+      setDocuments(student.studentProfile?.Documents?.map((d: any) => ({
+        id: d.id,
+        name: d.title,
+        url: d.url,
+        type: d.type,
+        date: 'Uploaded',
+        size: 'PDF / Image'
+      })) || []);
+    }
+
     setIsModalOpen(true);
   };
 
-  const getStatusBadge = (status: string) => {
-    if (status === 'Active') return 'bg-emerald-50 text-emerald-600 border-emerald-200';
-    if (status === 'Inactive') return 'bg-rose-50 text-rose-600 border-rose-200';
-    return 'bg-amber-50 text-amber-600 border-amber-200';
+  const handleSaveStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nameInput.trim()) return alert('Please enter Student Full Name');
+
+    setSubmitting(true);
+    try {
+      const generatedEmail = emailInput.trim() || `${nameInput.toLowerCase().replace(/\\s+/g, '')}@student.com`;
+      const generatedMobile = mobileInput.trim() || parentPhoneInput.trim() || '9876543210';
+
+      const payload = {
+        name: nameInput,
+        email: generatedEmail,
+        mobile: generatedMobile,
+        password: passwordInput || 'Student@123',
+        role: 'student',
+        plan: 'Starter Plan',
+        dob: dobInput,
+        address: addressInput,
+        existingParentId: existingParentId,
+        parentName: parentNameInput,
+        parentPhone: parentPhoneInput,
+        parentEmail: parentEmailInput,
+        parentRelationship: relationshipInput,
+        batchIds: selectedBatchIds,
+        batchId: selectedBatchIds[0] || null,
+        documents: documents
+      };
+
+      if (modalMode === 'add') {
+        await api.createUser(payload);
+      } else if (selectedStudent?.id) {
+        await api.updateUser(selectedStudent.id, payload);
+      }
+
+      setIsModalOpen(false);
+      fetchInitialData();
+    } catch (err: any) {
+      alert(err.message || 'Failed to save student profile');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
+  const handleDeleteStudent = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this student profile?')) return;
+    setDeleting(true);
+    try {
+      await api.deleteUser(id);
+      setIsModalOpen(false);
+      fetchInitialData();
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete student');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleDocFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingDoc(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (data.url) {
+        setDocuments(prev => [
+          ...prev,
+          { id: Date.now().toString(), name: file.name, date: new Date().toLocaleDateString(), size: `${(file.size / 1024).toFixed(1)} KB`, url: data.url }
+        ]);
+      }
+    } catch (err) {
+      console.error('Error uploading document:', err);
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  const filteredStudents = students.filter(s => 
+    s.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    s.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    s.mobile?.includes(searchTerm)
+  );
+
   return (
-    <div className="p-8 h-full bg-slate-50/50 min-h-screen">
-      {/* Header Section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
+    <div className="p-8 min-h-screen" style={{ background: 'var(--background)' }}>
+      {/* Header */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
           <h1 className="text-3xl font-extrabold text-slate-800 tracking-tight">Student Management</h1>
-          <p className="text-slate-500 mt-1">Manage student profiles, assign batches, and handle documents.</p>
+          <p className="text-slate-500 mt-1">View, enroll, and manage student profiles and multi-batch assignments.</p>
         </div>
         <div className="flex items-center gap-3">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
             <input 
               type="text" 
               placeholder="Search students..." 
-              className="pl-9 pr-4 py-2.5 rounded-full border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all w-64 shadow-sm"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10 pr-4 py-2.5 rounded-full border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 text-slate-800 shadow-sm w-64 transition-all"
             />
           </div>
-          <RoleGate permission="students:create">
+          {['admin', 'teacher', 'superadmin'].includes(userRole || '') && (
             <button 
               onClick={() => openStudentModal('add')}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-full text-sm font-medium transition-all shadow-md shadow-indigo-200 flex items-center gap-2"
+              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white font-bold px-5 py-2.5 rounded-full text-sm shadow-md shadow-blue-500/25 flex items-center gap-2 transition-all"
             >
-              <Plus className="w-4 h-4" />
+              <UserPlus className="w-4 h-4" />
               Add Student
             </button>
-          </RoleGate>
+          )}
         </div>
       </div>
 
-      {/* Main Content Area */}
-      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+      {/* Student List Grid */}
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left">
             <thead>
-              <tr className="bg-slate-50/50 border-b border-slate-100 text-slate-500 text-sm">
-                <th className="py-4 px-6 font-medium">Student Info</th>
-                <th className="py-4 px-6 font-medium">Student ID</th>
-                <th className="py-4 px-6 font-medium">Batch</th>
-                <th className="py-4 px-6 font-medium">Parent Contact</th>
-                <th className="py-4 px-6 font-medium">Status</th>
-                <th className="py-4 px-6 font-medium text-right">Actions</th>
+              <tr className="bg-slate-50 border-b border-slate-100 text-slate-400 text-xs uppercase font-extrabold tracking-wider">
+                <th className="py-4 px-6">Student Name</th>
+                <th className="py-4 px-6">Contact / Email</th>
+                <th className="py-4 px-6">Enrolled Batches</th>
+                <th className="py-4 px-6 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
               {loading ? (
-                <tr><td colSpan={6} className="text-center py-8">Loading...</td></tr>
-              ) : students.length === 0 ? (
-                <tr><td colSpan={6} className="text-center py-8 text-slate-500">No students found.</td></tr>
-              ) : students.map((student, i) => (
-                <motion.tr 
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.05 }}
-                  key={student.id} 
-                  className="hover:bg-slate-50 transition-colors group"
-                >
-                  <td className="py-4 px-6">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
-                        {student.name?.charAt(0) || 'U'}
-                      </div>
-                      <span className="font-bold text-slate-800">{student.name}</span>
-                    </div>
-                  </td>
-                  <td className="py-4 px-6 text-slate-500 font-medium text-sm">{student.id}</td>
-                  <td className="py-4 px-6">
-                    <span className="bg-slate-100 text-slate-600 px-3 py-1 rounded-lg text-sm font-medium border border-slate-200">
-                      N/A
-                    </span>
-                  </td>
-                  <td className="py-4 px-6">
-                    <p className="text-sm font-medium text-slate-800">N/A</p>
-                    <p className="text-xs text-slate-500">{student.mobile || 'No Phone'}</p>
-                  </td>
-                  <td className="py-4 px-6">
-                    <span className={`px-3 py-1 rounded-full text-xs font-bold border ${getStatusBadge(student.isActive ? 'Active' : 'Inactive')}`}>
-                      {student.isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td className="py-4 px-6 text-right">
-                    <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button 
-                        onClick={() => openStudentModal('view', student)}
-                        className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="View Profile"
-                      >
-                        <Eye className="w-4 h-4" />
-                      </button>
-                      <RoleGate permission="students:edit">
+                <tr><td colSpan={4} className="text-center py-12 text-slate-500 font-medium"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />Loading students...</td></tr>
+              ) : filteredStudents.length === 0 ? (
+                <tr><td colSpan={4} className="text-center py-12 text-slate-500 font-medium">No students registered yet. Click "Add Student" to create one!</td></tr>
+              ) : (
+                filteredStudents.map((st, i) => {
+                  const sBatches = st.studentProfile?.Batches || st.Batches || [];
+
+                  return (
+                    <motion.tr 
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: Math.min(i * 0.03, 0.3) }}
+                      key={st.id} 
+                      className="border-b border-slate-50 hover:bg-blue-50/40 transition-colors group"
+                    >
+                      <td className="py-4 px-6 text-sm">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-extrabold text-sm shadow-sm shrink-0">
+                            {(st.name || 'S').charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <span className="font-extrabold text-slate-800 text-sm block">{st.name}</span>
+                            <span className="text-xs text-slate-500 font-medium">DOB: {st.studentProfile?.admission_date || 'N/A'}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-4 px-6 text-xs text-slate-600 font-medium">
+                        <div className="text-slate-800">{st.mobile || 'No mobile'}</div>
+                        <div className="text-slate-500">{st.email}</div>
+                      </td>
+                      <td className="py-4 px-6 text-sm">
+                        {sBatches.length === 0 ? (
+                          <span className="text-slate-400 text-xs italic">No batch assigned</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {sBatches.map((b: any) => (
+                              <span key={b.id} className="bg-blue-50 text-blue-700 border border-blue-100 px-2.5 py-1 rounded-lg text-xs font-bold">
+                                {b.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-4 px-6 text-right">
                         <button 
-                          onClick={() => { openStudentModal('view', student); setIsEditMode(true); }}
-                          className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="Edit Student"
+                          onClick={() => openStudentModal('view', st)}
+                          className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ml-auto shadow-sm"
                         >
-                          <Edit2 className="w-4 h-4" />
+                          <Edit className="w-3.5 h-3.5 text-blue-600" /> View / Edit
                         </button>
-                      </RoleGate>
-                      <RoleGate permission="students:delete">
-                        <button className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="Delete Student">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </RoleGate>
-                    </div>
-                  </td>
-                </motion.tr>
-              ))}
+                      </td>
+                    </motion.tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
-        
-        {/* Pagination mock */}
-        <div className="p-4 border-t border-slate-100 flex justify-between items-center text-sm text-slate-500 bg-slate-50/30">
-          <span>Showing 1 to 4 of 4 entries</span>
-          <div className="flex gap-1">
-            <button className="px-3 py-1 border border-slate-200 rounded-md hover:bg-slate-100 disabled:opacity-50">Prev</button>
-            <button className="px-3 py-1 bg-indigo-600 text-white rounded-md">1</button>
-            <button className="px-3 py-1 border border-slate-200 rounded-md hover:bg-slate-100 disabled:opacity-50">Next</button>
-          </div>
-        </div>
       </div>
 
-      {/* Student Profile / Edit Modal */}
+      {/* View / Edit Student Modal */}
       <AnimatePresence>
         {isModalOpen && (
           <>
@@ -199,173 +366,249 @@ export default function StudentManagementPage() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed top-0 right-0 h-full w-full max-w-2xl bg-slate-50 z-50 shadow-2xl flex flex-col"
+              className="fixed top-0 right-0 h-full w-full max-w-2xl bg-white z-50 shadow-2xl flex flex-col overflow-hidden"
             >
-              {/* Modal Header */}
-              <div className="p-6 border-b border-slate-200 bg-white flex justify-between items-start">
-                <div className="flex items-center gap-4">
-                  <div className="w-16 h-16 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-2xl shadow-inner">
-                    {selectedStudent ? selectedStudent.name.charAt(0) : <Users className="w-8 h-8" />}
+              <form onSubmit={handleSaveStudent} className="flex flex-col h-full">
+                {/* Modal Header */}
+                <div className="p-6 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-black text-lg shadow-inner">
+                      {(nameInput || 'S').charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-extrabold text-slate-800">
+                        {modalMode === 'add' ? 'Register New Student' : nameInput}
+                      </h2>
+                      <p className="text-slate-500 text-xs font-medium">{emailInput || 'Student Profile Management'}</p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-2xl font-bold text-slate-800">
-                      {modalMode === 'add' ? 'New Student Registration' : selectedStudent?.name}
-                    </h2>
-                    <p className="text-slate-500 font-medium">{modalMode === 'add' ? 'Fill out the details below' : selectedStudent?.id}</p>
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  {modalMode === 'view' && !isEditMode && (
+
+                  <div className="flex items-center gap-2">
+                    {modalMode === 'view' && !isEditMode && (
+                      <button 
+                        type="button"
+                        onClick={() => setIsEditMode(true)}
+                        className="bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border border-slate-200 flex items-center gap-1.5 shadow-sm"
+                      >
+                        <Edit className="w-3.5 h-3.5 text-blue-600" /> Edit
+                      </button>
+                    )}
                     <button 
-                      onClick={() => setIsEditMode(true)}
-                      className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-full transition-colors flex items-center gap-2 px-4 font-medium text-sm"
+                      type="button"
+                      onClick={() => setIsModalOpen(false)}
+                      className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors bg-transparent"
                     >
-                      <Edit2 className="w-4 h-4" /> Edit Profile
+                      <X className="w-5 h-5" />
                     </button>
-                  )}
-                  <button 
-                    onClick={() => setIsModalOpen(false)}
-                    className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
+                  </div>
                 </div>
-              </div>
 
-              {/* Navigation Tabs */}
-              <div className="flex border-b border-slate-200 bg-white px-6">
-                {[
-                  { id: 'profile', label: 'Profile Info', icon: Users },
-                  { id: 'parents', label: 'Parent Details', icon: ShieldAlert },
-                  { id: 'batch', label: 'Batch & Academics', icon: GraduationCap },
-                  { id: 'docs', label: 'Documents', icon: FileText }
-                ].map(tab => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-2 px-5 py-4 text-sm font-bold border-b-2 transition-colors ${
-                      activeTab === tab.id 
-                        ? 'border-indigo-600 text-indigo-600' 
-                        : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-                    }`}
-                  >
-                    <tab.icon className="w-4 h-4" />
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+                {/* Sub Navigation Tabs */}
+                <div className="flex border-b border-slate-100 bg-white px-6">
+                  {[
+                    { id: 'profile', label: 'Profile Info', icon: Users },
+                    { id: 'parent', label: 'Parent Details', icon: GraduationCap },
+                    { id: 'batch', label: 'Batch & Academics', icon: BookOpen },
+                    { id: 'docs', label: 'Documents', icon: FileText }
+                  ].map(tab => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`flex items-center gap-2 px-5 py-3.5 text-xs font-bold transition-all border-b-2 ${
+                        activeTab === tab.id 
+                          ? 'border-blue-600 text-blue-600 bg-blue-50/30' 
+                          : 'border-transparent text-slate-400 hover:text-slate-600'
+                      }`}
+                    >
+                      <tab.icon className="w-4 h-4" />
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
 
-              {/* Modal Body */}
-              <div className="p-6 flex-1 overflow-y-auto">
-                <AnimatePresence mode="wait">
+                {/* Modal Body */}
+                <div className="p-6 flex-1 overflow-y-auto space-y-6 bg-slate-50/20">
                   {/* PROFILE TAB */}
                   {activeTab === 'profile' && (
-                    <motion.div key="profile" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="space-y-6">
-                      <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
-                        <h3 className="font-bold text-slate-800 border-b border-slate-100 pb-2 mb-4">Personal Details</h3>
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-1">Full Name</label>
-                            <input disabled={!isEditMode} type="text" defaultValue={selectedStudent?.name} placeholder="e.g. John Doe" className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 transition-all" />
-                          </div>
-                          <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-1">Date of Birth</label>
-                            <input disabled={!isEditMode} type="date" className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 transition-all text-slate-600" />
-                          </div>
+                    <motion.div key="profile" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
+                      <div>
+                        <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">Full Name *</label>
+                        <input 
+                          type="text" 
+                          required
+                          disabled={!isEditMode}
+                          value={nameInput}
+                          onChange={(e) => setNameInput(e.target.value)}
+                          placeholder="e.g. Ramesh Kumar" 
+                          className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 text-slate-800 font-medium text-sm bg-white disabled:bg-slate-50 disabled:text-slate-400 transition-all" 
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">Mobile Number</label>
+                          <input 
+                            type="text" 
+                            disabled={!isEditMode}
+                            value={mobileInput}
+                            onChange={(e) => setMobileInput(e.target.value)}
+                            placeholder="e.g. 9876543210" 
+                            className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 text-slate-800 font-medium text-sm bg-white disabled:bg-slate-50 disabled:text-slate-400 transition-all" 
+                          />
                         </div>
                         <div>
-                          <label className="block text-sm font-bold text-slate-700 mb-1">Residential Address</label>
-                          <textarea disabled={!isEditMode} rows={2} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 transition-all resize-none"></textarea>
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">Email Address</label>
+                          <input 
+                            type="email" 
+                            disabled={!isEditMode}
+                            value={emailInput}
+                            onChange={(e) => setEmailInput(e.target.value)}
+                            placeholder="e.g. ramesh@student.com" 
+                            className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 text-slate-800 font-medium text-sm bg-white disabled:bg-slate-50 disabled:text-slate-400 transition-all" 
+                          />
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-1">Student Phone (Optional)</label>
-                            <input disabled={!isEditMode} type="text" className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 transition-all" />
-                          </div>
-                          <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-1">Student Email (Optional)</label>
-                            <input disabled={!isEditMode} type="email" className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 transition-all" />
-                          </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">Admission / DOB</label>
+                          <input 
+                            type="date" 
+                            disabled={!isEditMode}
+                            value={dobInput}
+                            onChange={(e) => setDobInput(e.target.value)}
+                            className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 text-slate-800 font-medium text-sm bg-white disabled:bg-slate-50 disabled:text-slate-400 transition-all" 
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">Address / Class</label>
+                          <input 
+                            type="text" 
+                            disabled={!isEditMode}
+                            value={addressInput}
+                            onChange={(e) => setAddressInput(e.target.value)}
+                            placeholder="e.g. Grade 10 / Street Address" 
+                            className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 text-slate-800 font-medium text-sm bg-white disabled:bg-slate-50 disabled:text-slate-400 transition-all" 
+                          />
                         </div>
                       </div>
                     </motion.div>
                   )}
 
-                  {/* PARENT DETAILS TAB */}
-                  {activeTab === 'parents' && (
-                    <motion.div key="parents" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="space-y-6">
+                  {/* PARENT TAB */}
+                  {activeTab === 'parent' && (
+                    <motion.div key="parent" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
                       <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
-                        <h3 className="font-bold text-slate-800 border-b border-slate-100 pb-2 mb-4">Primary Guardian</h3>
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-1">Parent/Guardian Name</label>
-                            <input disabled={!isEditMode} type="text" defaultValue={selectedStudent?.parent} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 transition-all" />
-                          </div>
-                          <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-1">Relationship</label>
-                            <select disabled={!isEditMode} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 transition-all text-slate-600">
-                              <option>Father</option>
-                              <option>Mother</option>
-                              <option>Guardian</option>
-                            </select>
-                          </div>
+                        <h3 className="font-extrabold text-slate-800 border-b border-slate-100 pb-2">Parent Guardian Info</h3>
+                        
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">Parent Name</label>
+                          <input 
+                            type="text" 
+                            disabled={!isEditMode}
+                            value={parentNameInput}
+                            onChange={(e) => setParentNameInput(e.target.value)}
+                            placeholder="Parent Name" 
+                            className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 text-slate-800 font-medium text-sm bg-white disabled:bg-slate-50 disabled:text-slate-400 transition-all" 
+                          />
                         </div>
+
                         <div className="grid grid-cols-2 gap-4">
                           <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-2"><Phone className="w-3 h-3"/> Phone Number</label>
-                            <input disabled={!isEditMode} type="text" defaultValue={selectedStudent?.phone} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 transition-all" />
+                            <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">Parent Mobile</label>
+                            <input 
+                              type="text" 
+                              disabled={!isEditMode}
+                              value={parentPhoneInput}
+                              onChange={(e) => setParentPhoneInput(e.target.value)}
+                              placeholder="Mobile" 
+                              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 text-slate-800 font-medium text-sm bg-white disabled:bg-slate-50 disabled:text-slate-400 transition-all" 
+                            />
                           </div>
                           <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-2"><Mail className="w-3 h-3"/> Email Address</label>
-                            <input disabled={!isEditMode} type="email" className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 transition-all" />
+                            <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">Parent Email</label>
+                            <input 
+                              type="email" 
+                              disabled={!isEditMode}
+                              value={parentEmailInput}
+                              onChange={(e) => setParentEmailInput(e.target.value)}
+                              placeholder="Email" 
+                              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 text-slate-800 font-medium text-sm bg-white disabled:bg-slate-50 disabled:text-slate-400 transition-all" 
+                            />
                           </div>
                         </div>
                       </div>
                     </motion.div>
                   )}
 
-                  {/* BATCH & ACADEMICS TAB */}
+                  {/* BATCH & ACADEMICS MULTI-BATCH TAB */}
                   {activeTab === 'batch' && (
-                    <motion.div key="batch" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="space-y-6">
-                      <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
-                        <h3 className="font-bold text-slate-800 border-b border-slate-100 pb-2 mb-4">Batch Assignment</h3>
-                        
-                        {selectedStudent?.batch && selectedStudent.batch !== 'Not Assigned' ? (
-                          <div className="mb-6 p-4 bg-indigo-50 border border-indigo-100 rounded-xl flex justify-between items-center">
-                            <div>
-                              <p className="text-sm font-medium text-indigo-900 mb-1">Current Batch</p>
-                              <h4 className="text-xl font-bold text-indigo-700 flex items-center gap-2">
-                                <GraduationCap className="w-5 h-5"/> {selectedStudent.batch}
-                              </h4>
+                    <motion.div key="batch" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
+                      <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
+                        <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+                          <div>
+                            <h3 className="font-extrabold text-slate-800">Batch Assignment (Multi-Batch Enrolled)</h3>
+                            <p className="text-slate-500 text-xs mt-0.5 font-medium">Assign one or multiple batches to this student.</p>
+                          </div>
+                          <span className="bg-blue-50 text-blue-700 text-xs font-extrabold px-3 py-1 rounded-full border border-blue-100">
+                            {selectedBatchIds.length} Batches Enrolled
+                          </span>
+                        </div>
+
+                        {/* Currently Assigned Batches (Chips/Badges) */}
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-2">Enrolled Batches</label>
+                          {selectedBatchIds.length === 0 ? (
+                            <div className="p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-500 font-medium">
+                              No batches assigned yet. Select a batch below to enroll this student.
                             </div>
-                            {isEditMode && (
-                              <button className="bg-white text-indigo-600 px-4 py-2 rounded-lg text-sm font-bold shadow-sm border border-indigo-200 hover:bg-indigo-100 transition-colors">
-                                Transfer Batch
-                              </button>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="mb-6 p-6 border-2 border-dashed border-slate-200 rounded-xl text-center">
-                            <p className="text-slate-500 font-medium mb-3">Student is not assigned to any batch.</p>
-                            {isEditMode && (
-                              <button className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-xl text-sm font-bold transition-colors shadow-sm flex items-center gap-2 mx-auto">
-                                <UserCheck className="w-4 h-4" /> Assign Batch
-                              </button>
-                            )}
-                          </div>
-                        )}
-                        
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              {selectedBatchIds.map((bId) => {
+                                const bObj = batches.find((b: any) => b.id === bId);
+                                return (
+                                  <div key={bId} className="flex items-center gap-2 bg-blue-50 border border-blue-100 text-blue-700 px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm">
+                                    <BookOpen className="w-3.5 h-3.5 text-blue-600" />
+                                    <span>{bObj ? `${bObj.name} (${bObj.timings})` : bId}</span>
+                                    {isEditMode && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setSelectedBatchIds(prev => prev.filter(id => id !== bId))}
+                                        className="text-slate-400 hover:text-rose-500 p-0.5 rounded-full hover:bg-white/50 transition-colors"
+                                        title="Remove from batch"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Add Batch Selector Dropdown */}
                         {isEditMode && (
-                          <div className="space-y-4 pt-4 border-t border-slate-100">
-                            <div>
-                              <label className="block text-sm font-bold text-slate-700 mb-2">Assign / Transfer to New Batch</label>
-                              <select className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all text-slate-600">
-                                <option value="">Select a batch...</option>
-                                <option>Grade 10 - Alpha</option>
-                                <option>Grade 10 - Beta</option>
-                                <option>Grade 11 - Sci</option>
-                              </select>
-                            </div>
+                          <div className="pt-2 border-t border-slate-100">
+                            <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-2">Add Additional Batch</label>
+                            <select 
+                              value=""
+                              onChange={(e) => {
+                                const newId = e.target.value;
+                                if (newId && !selectedBatchIds.includes(newId)) {
+                                  setSelectedBatchIds(prev => [...prev, newId]);
+                                }
+                              }}
+                              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 text-slate-800 font-medium text-sm bg-white disabled:bg-slate-50 disabled:text-slate-400 transition-all"
+                            >
+                              <option value="">-- Choose a batch to add --</option>
+                              {batches
+                                .filter((b: any) => !selectedBatchIds.includes(b.id))
+                                .map((b: any) => (
+                                  <option key={b.id} value={b.id}>{b.name} ({b.timings})</option>
+                                ))}
+                            </select>
                           </div>
                         )}
                       </div>
@@ -374,36 +617,56 @@ export default function StudentManagementPage() {
 
                   {/* DOCUMENTS TAB */}
                   {activeTab === 'docs' && (
-                    <motion.div key="docs" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="space-y-6">
+                    <motion.div key="docs" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
                       <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
                         <div className="flex justify-between items-center border-b border-slate-100 pb-2 mb-4">
                           <h3 className="font-bold text-slate-800">Student Documents</h3>
                           {isEditMode && (
-                            <button className="text-indigo-600 hover:text-indigo-800 text-sm font-bold flex items-center gap-1">
-                              <Upload className="w-4 h-4"/> Upload New
-                            </button>
+                            <>
+                              <input type="file" ref={docFileInputRef} onChange={handleDocFileUpload} className="hidden" />
+                              <button 
+                                type="button"
+                                onClick={() => docFileInputRef.current?.click()}
+                                disabled={uploadingDoc}
+                                className="text-blue-600 hover:text-blue-700 text-xs font-bold flex items-center gap-1 disabled:opacity-50"
+                              >
+                                {uploadingDoc ? <Loader2 className="w-4 h-4 animate-spin"/> : <Upload className="w-4 h-4"/>} Upload New
+                              </button>
+                            </>
                           )}
                         </div>
-                        
+
                         <div className="space-y-3">
-                          {[
-                            { name: 'Identity Proof (Aadhaar/Passport)', date: 'Oct 1, 2026', size: '1.2 MB' },
-                            { name: 'Previous Academic Transcript', date: 'Oct 1, 2026', size: '3.4 MB' },
-                            { name: 'Registration Form (Signed)', date: 'Oct 2, 2026', size: '500 KB' },
-                          ].map((doc, i) => (
-                            <div key={i} className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100 hover:border-indigo-100 transition-colors group">
-                              <div className="flex items-center gap-4">
-                                <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg">
-                                  <FileText className="w-5 h-5"/>
-                                </div>
+                          {documents.length === 0 ? (
+                            <p className="text-slate-500 text-sm py-6 text-center italic">No documents uploaded yet. Click "Upload New" to add student certificates or ID proofs.</p>
+                          ) : documents.map((doc) => (
+                            <div key={doc.id} className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100 hover:border-blue-200 transition-colors">
+                              <div className="flex items-center gap-3">
+                                <FileText className="w-5 h-5 text-blue-600 shrink-0" />
                                 <div>
-                                  <h4 className="font-bold text-slate-700 group-hover:text-indigo-600 transition-colors">{doc.name}</h4>
-                                  <p className="text-xs text-slate-500 font-medium">Uploaded on {doc.date} • {doc.size}</p>
+                                  <a href={doc.url} target="_blank" rel="noreferrer" className="text-xs font-bold text-slate-700 hover:text-blue-600 block">{doc.name}</a>
+                                  <span className="text-[10px] text-slate-500 font-medium">{doc.size}</span>
                                 </div>
                               </div>
                               <div className="flex items-center gap-2">
-                                <button className="text-indigo-600 font-medium text-sm hover:underline">View</button>
-                                {isEditMode && <button className="text-rose-500 p-2 hover:bg-rose-50 rounded-lg"><Trash2 className="w-4 h-4"/></button>}
+                                <a 
+                                  href={doc.url} 
+                                  target="_blank" 
+                                  rel="noreferrer"
+                                  className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors text-xs font-bold flex items-center gap-1"
+                                >
+                                  <Download className="w-3.5 h-3.5" /> View
+                                </a>
+                                {isEditMode && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setDocuments(prev => prev.filter(d => d.id !== doc.id))}
+                                    className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                                    title="Remove document"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
                               </div>
                             </div>
                           ))}
@@ -411,26 +674,41 @@ export default function StudentManagementPage() {
                       </div>
                     </motion.div>
                   )}
-                </AnimatePresence>
-              </div>
-
-              {/* Modal Footer */}
-              {isEditMode && (
-                <div className="p-6 border-t border-slate-200 bg-white flex justify-end gap-3 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] relative z-10">
-                  <button 
-                    onClick={() => {
-                      if(modalMode === 'view') setIsEditMode(false);
-                      else setIsModalOpen(false);
-                    }}
-                    className="px-5 py-2.5 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-bold transition-colors shadow-md shadow-indigo-200 flex items-center gap-2">
-                    {modalMode === 'add' ? 'Create Student Profile' : 'Save Changes'}
-                  </button>
                 </div>
-              )}
+
+                {/* Footer Buttons */}
+                <div className="p-6 border-t border-slate-100 bg-slate-50/50 flex justify-between items-center">
+                  {selectedStudent && modalMode === 'view' ? (
+                    <button 
+                      type="button"
+                      onClick={() => handleDeleteStudent(selectedStudent.id)}
+                      disabled={deleting}
+                      className="text-rose-500 hover:text-rose-700 font-bold text-xs flex items-center gap-1 disabled:opacity-50"
+                    >
+                      {deleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />} Delete Profile
+                    </button>
+                  ) : <div />}
+
+                  <div className="flex items-center gap-3">
+                    <button 
+                      type="button"
+                      onClick={() => setIsModalOpen(false)}
+                      className="px-5 py-2.5 rounded-xl text-slate-500 font-bold hover:bg-slate-100 transition-colors text-xs"
+                    >
+                      Cancel
+                    </button>
+                    {isEditMode && (
+                      <button 
+                        type="submit"
+                        disabled={submitting}
+                        className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white font-bold px-6 py-2.5 rounded-full text-xs shadow-md shadow-blue-500/25 flex items-center gap-2 transition-all disabled:opacity-50"
+                      >
+                        {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />} Save Changes
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </form>
             </motion.div>
           </>
         )}

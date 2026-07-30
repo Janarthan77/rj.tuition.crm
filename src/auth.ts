@@ -36,6 +36,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           return null;
         }
 
+        if (user.role.toLowerCase() === 'superadmin') {
+          logger.warn({ email, userId: user.id }, "Login failed: Superadmin accounts cannot log in to Tuition CRM");
+          return null;
+        }
+
         if (!user.isActive) {
           logger.warn({ email, userId: user.id }, "Login failed: Account inactive");
           return null;

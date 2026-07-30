@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server';
-import { verifyAuth } from '@/lib/auth';
+import { requirePlan } from '@/lib/auth';
 
 export async function POST(request: Request) {
   try {
     let decoded;
-    try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
+    try { 
+      decoded = await requirePlan(request, ['Pro Plan', 'Enterprise Plan']); 
+    } catch (e: any) { 
+      if (e instanceof NextResponse) return e;
+      return NextResponse.json({ error: 'Unauthorized or insufficient plan tier' }, { status: 403 }); 
+    }
 
     const body = await request.json();
     const { question } = body;

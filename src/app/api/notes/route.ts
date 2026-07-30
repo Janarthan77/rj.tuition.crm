@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyAuth } from '@/lib/auth';
+import { verifyAuth, resolveOwnerId } from '@/lib/auth';
 
 export async function GET(request: Request) {
   try {
@@ -8,26 +8,80 @@ export async function GET(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    const where: any = {};
+    const ownerId = resolveOwnerId(decoded);
+
+    // Matching notes uploaded by the owner user OR any sub-users (teachers) under that owner
+    const uploaderFilter = ownerId ? [
+      { Uploader: { id: ownerId } },
+      { Uploader: { ownerId: ownerId } }
+    ] : [];
+
+    let where: any = {};
+    if (uploaderFilter.length > 0) {
+      where.OR = uploaderFilter;
+    }
 
     if (role === 'student') {
-      const student = await prisma.student.findFirst({ where: { userId: decoded.id as string }, include: { Batches: { select: { id: true } } } });
-      if (!student) return NextResponse.json({ notes: [] });
-      where.batchId = { in: student.Batches.map(b => b.id) };
+      const student = await prisma.student.findFirst({ 
+        where: { userId: decoded.id as string }, 
+        include: { Batches: { select: { id: true } } } 
+      });
+      const studentBatchIds = student ? student.Batches.map(b => b.id) : [];
+
+      where = {
+        AND: [
+          uploaderFilter.length > 0 ? { OR: uploaderFilter } : {},
+          {
+            OR: [
+              { batchId: null },
+              { batchId: { in: studentBatchIds } }
+            ]
+          }
+        ]
+      };
     } else if (role === 'parent') {
-      const parent = await prisma.parent.findFirst({ where: { userId: decoded.id as string }, include: { students: { include: { Batches: { select: { id: true } } } } } });
-      if (!parent) return NextResponse.json({ notes: [] });
-      const batchIds = parent.students.flatMap(s => s.Batches.map(b => b.id));
-      where.batchId = { in: batchIds };
+      const parent = await prisma.parent.findFirst({ 
+        where: { userId: decoded.id as string }, 
+        include: { students: { include: { Batches: { select: { id: true } } } } } 
+      });
+      const parentBatchIds = parent ? parent.students.flatMap(s => s.Batches.map(b => b.id)) : [];
+
+      where = {
+        AND: [
+          uploaderFilter.length > 0 ? { OR: uploaderFilter } : {},
+          {
+            OR: [
+              { batchId: null },
+              { batchId: { in: parentBatchIds } }
+            ]
+          }
+        ]
+      };
     } else if (role === 'teacher') {
-      const batches = await prisma.batch.findMany({ where: { teacherId: decoded.id as string }, select: { id: true } });
-      where.batchId = { in: batches.map(b => b.id) };
+      const batches = await prisma.batch.findMany({ 
+        where: { teacherId: decoded.id as string }, 
+        select: { id: true } 
+      });
+      const teacherBatchIds = batches.map(b => b.id);
+
+      if (teacherBatchIds.length > 0) {
+        where = {
+          AND: [
+            uploaderFilter.length > 0 ? { OR: uploaderFilter } : {},
+            {
+              OR: [
+                { batchId: null },
+                { batchId: { in: teacherBatchIds } }
+              ]
+            }
+          ]
+        };
+      }
     }
-    // owner/admin see all
 
     const notes = await prisma.note.findMany({
       where,
-      include: { Batch: { select: { name: true } }, Uploader: { select: { name: true } } },
+      include: { Batch: { select: { id: true, name: true } }, Uploader: { select: { id: true, name: true } } },
       orderBy: { createdAt: 'desc' }
     });
 
@@ -44,8 +98,8 @@ export async function POST(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    if (!['owner', 'teacher', 'admin'].includes(role)) {
-      return NextResponse.json({ error: 'Forbidden: Only owners and teachers can upload notes.' }, { status: 403 });
+    if (!['admin', 'teacher', 'superadmin'].includes(role)) {
+      return NextResponse.json({ error: 'Forbidden: Only admins and teachers can upload notes.' }, { status: 403 });
     }
 
     const body = await request.json();
@@ -56,7 +110,7 @@ export async function POST(request: Request) {
 
     const note = await prisma.note.create({
       data: { title, type, url, description, batchId: batchId || null, uploadedBy: decoded.id as string },
-      include: { Batch: { select: { name: true } }, Uploader: { select: { name: true } } }
+      include: { Batch: { select: { id: true, name: true } }, Uploader: { select: { id: true, name: true } } }
     });
 
     return NextResponse.json({ note }, { status: 201 });
@@ -72,7 +126,7 @@ export async function DELETE(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    if (!['owner', 'teacher', 'admin'].includes(role)) {
+    if (!['admin', 'teacher', 'superadmin'].includes(role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 

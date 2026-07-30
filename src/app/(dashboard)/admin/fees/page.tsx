@@ -1,11 +1,25 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import { Loader2, DollarSign, Search, Plus, AlertCircle } from 'lucide-react';
 import Cookies from 'js-cookie';
 import { api } from '@/lib/api';
 
 export default function FeesPage() {
+  const { data: session } = useSession();
+  const router = useRouter();
+  const userRole = session?.user?.role;
+
+  useEffect(() => {
+    if (userRole && !['admin', 'superadmin'].includes(userRole)) {
+      if (userRole === 'parent') router.replace('/parent');
+      else if (userRole === 'student') router.replace('/student');
+      else router.replace('/');
+    }
+  }, [userRole, router]);
+
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');

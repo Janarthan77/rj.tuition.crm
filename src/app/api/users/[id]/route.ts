@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyAuth } from '@/lib/auth';
+import bcrypt from 'bcryptjs';
 
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    try { await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
+    let decoded;
+    try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const { id } = await context.params;
 
@@ -15,14 +17,47 @@ export async function GET(
       where: { id },
       include: {
         features: true,
+        Batches: {
+          include: {
+            Subject: true,
+            Students: true
+          }
+        },
+        students: true,
+        studentProfile: {
+          include: {
+            Parent: {
+              include: {
+                User: {
+                  select: { id: true, email: true, mobile: true, name: true }
+                }
+              }
+            },
+            Batches: true,
+            Documents: true
+          }
+        },
+        parentProfile: {
+          include: {
+            students: true
+          }
+        },
         _count: {
-          select: { students: true, teachers: true }
+          select: { students: true, teachers: true, Batches: true }
         }
       }
     });
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    if (decoded.role !== 'superadmin' && decoded.id !== id) {
+      if (decoded.role === 'admin' && user.ownerId === decoded.id) {
+        // allowed
+      } else {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     const { password: _, ...userWithoutPassword } = user;
@@ -38,20 +73,45 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    try { await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
+    let decoded;
+    try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
+
+    const callerRole = (decoded.role as string);
+    if (callerRole !== 'superadmin' && callerRole !== 'admin') { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }); }
 
     const { id } = await context.params;
     const body = await request.json();
-    const { role, isActive, plan, mobile } = body;
+    const { 
+      name, 
+      email, 
+      mobile, 
+      role, 
+      isActive, 
+      plan,
+      baseSalary,
+      allowance,
+      paymentMode,
+      qualification,
+      address,
+      performanceNotes,
+      dob,
+      parentName,
+      parentPhone,
+      parentEmail,
+      batchId,
+      documents
+    } = body;
 
     const dataToUpdate: any = {};
+    if (name !== undefined) dataToUpdate.name = name;
+    if (email !== undefined) dataToUpdate.email = email;
+    if (mobile !== undefined) dataToUpdate.mobile = mobile;
     if (role !== undefined) dataToUpdate.role = role;
     if (isActive !== undefined) dataToUpdate.isActive = isActive;
     if (plan !== undefined) {
       dataToUpdate.plan = plan;
 
       const existingUser = await prisma.user.findUnique({ where: { id } });
-      // If the plan is changed, reset the validity to 30 days from now
       if (existingUser && existingUser.plan !== plan) {
         const startDate = new Date();
         const endDate = new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -59,19 +119,187 @@ export async function PATCH(
         dataToUpdate.planEndDate = endDate;
       }
     }
-    if (mobile !== undefined) dataToUpdate.mobile = mobile;
+
+    if (baseSalary !== undefined) dataToUpdate.baseSalary = parseFloat(baseSalary);
+    if (allowance !== undefined) dataToUpdate.allowance = parseFloat(allowance);
+    if (paymentMode !== undefined) dataToUpdate.paymentMode = paymentMode;
+    if (qualification !== undefined) dataToUpdate.qualification = qualification;
+    if (address !== undefined) dataToUpdate.address = address;
+    if (performanceNotes !== undefined) dataToUpdate.performanceNotes = performanceNotes;
 
     const updatedUser = await prisma.user.update({
       where: { id },
       data: dataToUpdate,
     });
 
-    const { password: _, ...userWithoutPassword } = updatedUser;
+    // Update studentProfile if user is a student
+    const existingStudent = await prisma.student.findUnique({
+      where: { userId: id },
+      include: { Documents: true }
+    });
+
+    if (existingStudent) {
+      const studentUpdate: any = {};
+      if (name !== undefined) studentUpdate.student_name = name;
+      if (address !== undefined) studentUpdate.class_name = address;
+      if (dob !== undefined) studentUpdate.admission_date = dob;
+
+      if (body.batchIds !== undefined || batchId !== undefined) {
+        const idsToSet = Array.isArray(body.batchIds) ? body.batchIds : (batchId ? [batchId] : []);
+        studentUpdate.Batches = { set: idsToSet.map((bId: string) => ({ id: bId })) };
+      }
+
+      if (body.existingParentId) {
+        studentUpdate.parentId = body.existingParentId;
+      } else if (parentName !== undefined || parentPhone !== undefined) {
+        if (existingStudent.parentId) {
+          const updatedParent = await prisma.parent.update({
+            where: { id: existingStudent.parentId },
+            data: {
+              ...(parentName !== undefined && { name: parentName }),
+              ...(parentPhone !== undefined && { mobile: parentPhone || mobile || '' })
+            }
+          });
+
+          if (updatedParent.userId) {
+            await prisma.user.update({
+              where: { id: updatedParent.userId },
+              data: {
+                ...(parentName !== undefined && { name: parentName }),
+                ...(parentPhone !== undefined && { mobile: parentPhone || mobile || '' }),
+                ...(parentEmail !== undefined && { email: parentEmail })
+              }
+            });
+          }
+        } else if (parentName) {
+          const targetMobile = parentPhone || mobile || '9876543210';
+          const parentEmailAddr = parentEmail?.trim() || `${parentName.toLowerCase().replace(/\s+/g, '')}@parent.com`;
+          let parentUser = await prisma.user.findUnique({ where: { email: parentEmailAddr } });
+
+          if (!parentUser) {
+            const hashedPassword = await bcrypt.hash('Parent@123', 10);
+            parentUser = await prisma.user.create({
+              data: {
+                name: parentName,
+                email: parentEmailAddr,
+                mobile: targetMobile,
+                password: hashedPassword,
+                role: 'parent'
+              }
+            });
+          }
+
+          const newParent = await prisma.parent.create({
+            data: {
+              name: parentName,
+              mobile: targetMobile,
+              userId: parentUser.id
+            }
+          });
+          studentUpdate.parentId = newParent.id;
+        }
+      }
+
+      await prisma.student.update({
+        where: { id: existingStudent.id },
+        data: studentUpdate
+      });
+
+      if (Array.isArray(documents)) {
+        await prisma.document.deleteMany({ where: { student_id: existingStudent.id } });
+        if (documents.length > 0) {
+          await prisma.document.createMany({
+            data: documents.map((doc: any) => ({
+              title: doc.name || doc.title || 'Document',
+              url: doc.url || '#',
+              type: doc.type || 'Identity / Academic',
+              student_id: existingStudent.id
+            }))
+          });
+        }
+      }
+    }
+
+    // Update parentProfile if user is a parent
+    const existingParent = await prisma.parent.findUnique({
+      where: { userId: id }
+    });
+
+    if (existingParent) {
+      await prisma.parent.update({
+        where: { id: existingParent.id },
+        data: {
+          ...(name !== undefined && { name }),
+          ...(mobile !== undefined && { mobile })
+        }
+      });
+
+      if (Array.isArray(body.studentIds)) {
+        await prisma.student.updateMany({
+          where: { parentId: existingParent.id },
+          data: { parentId: null }
+        });
+        if (body.studentIds.length > 0) {
+          await prisma.student.updateMany({
+            where: { id: { in: body.studentIds } },
+            data: { parentId: existingParent.id }
+          });
+        }
+      }
+    }
+
+    const fullUser = await prisma.user.findUnique({
+      where: { id },
+      include: {
+        features: true,
+        Batches: {
+          include: {
+            Subject: true,
+            Students: true
+          }
+        },
+        students: true,
+        studentProfile: {
+          include: {
+            Parent: {
+              include: {
+                User: {
+                  select: { id: true, email: true, mobile: true, name: true }
+                }
+              }
+            },
+            Batches: true,
+            Documents: true
+          }
+        },
+        parentProfile: {
+          include: {
+            students: {
+              include: {
+                Fee: true
+              }
+            }
+          }
+        },
+        _count: {
+          select: { students: true, teachers: true, Batches: true }
+        }
+      }
+    });
+
+    const { password: _, ...userWithoutPassword } = (fullUser || updatedUser);
     return NextResponse.json({ user: userWithoutPassword });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error updating user:', error);
-    return NextResponse.json({ error: 'Failed to update user' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to update user' }, { status: 500 });
   }
+}
+
+export async function PUT(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  return PATCH(request, context);
 }
 
 export async function DELETE(
@@ -79,11 +307,14 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    try { await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
+    let decoded;
+    try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
+
+    const callerRole = (decoded.role as string);
+    if (callerRole !== 'superadmin' && callerRole !== 'admin') { return NextResponse.json({ error: 'Forbidden' }, { status: 403 }); }
 
     const { id } = await context.params;
 
-    // ── Step 1: Resolve the target user and check role ──────────────────────
     const targetUser = await prisma.user.findUnique({
       where: { id },
       select: { id: true, role: true }
@@ -93,11 +324,8 @@ export async function DELETE(
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    const isOwner = targetUser.role === 'owner';
+    const isOwner = targetUser.role === 'admin';
 
-    // ── Step 2: Collect ALL user IDs to delete ──────────────────────────────
-    // For owner: the owner + all sub-users (teachers, staff) linked via ownerId.
-    // For non-owner: only the single user.
     const usersToDelete = await prisma.user.findMany({
       where: isOwner
         ? { OR: [{ id }, { ownerId: id }] }
@@ -106,17 +334,12 @@ export async function DELETE(
     });
     const userIds = usersToDelete.map(u => u.id);
 
-    // ── Step 3: Collect ALL batch IDs belonging to this owner ───────────────
     const batches = await prisma.batch.findMany({
       where: { ownerId: id },
       select: { id: true }
     });
     const batchIds = batches.map(b => b.id);
 
-    // ── Step 4: Collect ALL student IDs ────────────────────────────────────
-    // For owner: every student enrolled in any of their batches, or taught by any
-    // of their sub-users, or linked via userId.
-    // For non-owner: only students with userId matching this user.
     let allStudentIds: string[] = [];
     if (isOwner) {
       const [byBatch, byTeacher, byUserId] = await Promise.all([
@@ -146,7 +369,6 @@ export async function DELETE(
       allStudentIds = students.map(s => s.id);
     }
 
-    // ── Step 5: Collect parent IDs ──────────────────────────────────────────
     const parentWhere = isOwner
       ? {
           OR: [
@@ -164,7 +386,6 @@ export async function DELETE(
     });
     const parentIds = parents.map(p => p.id);
 
-    // ── Step 6: Collect exam IDs for owned batches ──────────────────────────
     let examIds: string[] = [];
     if (batchIds.length > 0) {
       const exams = await prisma.exam.findMany({
@@ -174,10 +395,8 @@ export async function DELETE(
       examIds = exams.map(e => e.id);
     }
 
-    // ── Step 7: Build ordered Prisma transaction ────────────────────────────
     const ops: any[] = [];
 
-    // --- 7a. Student child records ---
     if (allStudentIds.length > 0) {
       ops.push(prisma.fee.deleteMany({ where: { student_id: { in: allStudentIds } } }));
       ops.push(prisma.testResult.deleteMany({ where: { student_id: { in: allStudentIds } } }));
@@ -187,21 +406,16 @@ export async function DELETE(
       ops.push(prisma.document.deleteMany({ where: { student_id: { in: allStudentIds } } }));
     }
 
-    // --- 7b. Batch child records ---
     if (batchIds.length > 0) {
       if (examIds.length > 0) {
         ops.push(prisma.testResult.deleteMany({ where: { test_id: { in: examIds } } }));
         ops.push(prisma.exam.deleteMany({ where: { id: { in: examIds } } }));
       }
       ops.push(prisma.note.deleteMany({ where: { batchId: { in: batchIds } } }));
-      // HomeworkAssignment cascades to HomeworkSubmission via schema onDelete: Cascade
       ops.push(prisma.homeworkAssignment.deleteMany({ where: { batchId: { in: batchIds } } }));
       ops.push(prisma.attendance.deleteMany({ where: { batchId: { in: batchIds } } }));
     }
 
-    // --- 7c. Detach references before deleting profiles ---
-
-    // Detach parent → student link
     if (parentIds.length > 0) {
       ops.push(prisma.student.updateMany({
         where: { parentId: { in: parentIds } },
@@ -209,19 +423,16 @@ export async function DELETE(
       }));
     }
 
-    // Detach teacher → student links
     ops.push(prisma.student.updateMany({
       where: { teacherId: { in: userIds } },
       data: { teacherId: null }
     }));
 
-    // Detach teacher → batch links
     ops.push(prisma.batch.updateMany({
       where: { teacherId: { in: userIds } },
       data: { teacherId: null }
     }));
 
-    // Disconnect students from batches (M2M implicit join table) before deleting batches
     if (batchIds.length > 0 && allStudentIds.length > 0) {
       for (const batchId of batchIds) {
         ops.push(prisma.batch.update({
@@ -231,13 +442,11 @@ export async function DELETE(
       }
     }
 
-    // Break self-referencing ownerId chain so sub-users can be deleted
     ops.push(prisma.user.updateMany({
       where: { ownerId: { in: userIds } },
       data: { ownerId: null }
     }));
 
-    // --- 7d. Delete profiles ---
     if (allStudentIds.length > 0) {
       ops.push(prisma.student.deleteMany({ where: { id: { in: allStudentIds } } }));
     }
@@ -248,14 +457,12 @@ export async function DELETE(
       ops.push(prisma.batch.deleteMany({ where: { id: { in: batchIds } } }));
     }
 
-    // --- 7e. User-level records ---
     ops.push(prisma.tuitionSettings.deleteMany({ where: { ownerId: { in: userIds } } }));
     ops.push(prisma.transaction.deleteMany({ where: { userId: { in: userIds } } }));
     ops.push(prisma.note.deleteMany({ where: { uploadedBy: { in: userIds } } }));
     ops.push(prisma.notification.deleteMany({ where: { user_id: { in: userIds } } }));
     ops.push(prisma.userFeature.deleteMany({ where: { userId: { in: userIds } } }));
 
-    // --- 7f. Finally delete the user records ---
     ops.push(prisma.user.deleteMany({ where: { id: { in: userIds } } }));
 
     await prisma.$transaction(ops);
@@ -269,8 +476,8 @@ export async function DELETE(
         parents: parentIds.length,
       }
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error deleting user:', error);
-    return NextResponse.json({ error: 'Failed to delete user' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to delete user' }, { status: 500 });
   }
 }

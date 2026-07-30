@@ -9,7 +9,19 @@ export async function GET(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
+    const ownerId = resolveOwnerId(decoded);
+    const { searchParams } = new URL(request.url);
+    const dateParam = searchParams.get('date');
+    const batchIdParam = searchParams.get('batchId');
+
     const where: any = {};
+
+    if (dateParam) {
+      where.date = dateParam;
+    }
+    if (batchIdParam) {
+      where.batchId = batchIdParam;
+    }
 
     if (role === 'student') {
       // Students can only see their own attendance
@@ -26,14 +38,22 @@ export async function GET(request: Request) {
       const batches = await prisma.batch.findMany({ where: { teacherId: decoded.id as string }, include: { Students: { select: { id: true } } } });
       const studentIds = batches.flatMap(b => b.Students.map(s => s.id));
       where.student_id = { in: studentIds };
+    } else if (role === 'admin' && ownerId) {
+      where.Student = {
+        User: {
+          OR: [
+            { ownerId: ownerId },
+            { ownerId: null }
+          ]
+        }
+      };
     }
-    // owner/admin see all
 
     const attendance = await prisma.attendance.findMany({
       where,
-      include: { Student: true, AuditLogs: { orderBy: { changedAt: 'desc' }, take: 5 } },
+      include: { Student: { include: { Parent: true } }, AuditLogs: { orderBy: { changedAt: 'desc' }, take: 5 } },
       orderBy: { date: 'desc' },
-      take: 200
+      take: 500
     });
 
     return NextResponse.json({ attendance });
@@ -49,28 +69,50 @@ export async function POST(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    if (!['owner', 'teacher', 'admin'].includes(role)) {
-      return NextResponse.json({ error: 'Forbidden: Only owners and teachers can mark attendance.' }, { status: 403 });
+    if (!['admin', 'teacher'].includes(role)) {
+      return NextResponse.json({ error: 'Forbidden: Only admins and teachers can mark attendance.' }, { status: 403 });
     }
 
     const body = await request.json();
-    const { date, student_id, status } = body;
+    const items = Array.isArray(body) ? body : (body.items ? body.items : [body]);
 
-    if (!date || !student_id || !status) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    if (!items || items.length === 0) {
+      return NextResponse.json({ error: 'No attendance records provided' }, { status: 400 });
     }
 
-    const attendance = await prisma.attendance.create({
-      data: { date, student_id, status },
-      include: { Student: { include: { Parent: true } } }
-    });
+    const savedRecords = [];
 
-    if (status.toLowerCase() === 'absent' && attendance.Student?.Parent?.mobile) {
-      const message = `Vanakkam. Your ward ${attendance.Student.student_name} is marked ABSENT today (${date}). Please contact the tuition center for more details.`;
-      sendWhatsAppMessage(attendance.Student.Parent.mobile, message).catch(console.error);
+    for (const item of items) {
+      const { date, student_id, status, batchId } = item;
+      if (!date || !student_id || !status) continue;
+
+      const existing = await prisma.attendance.findFirst({
+        where: { date, student_id }
+      });
+
+      let attendance;
+      if (existing) {
+        attendance = await prisma.attendance.update({
+          where: { id: existing.id },
+          data: { status, batchId: batchId || existing.batchId },
+          include: { Student: { include: { Parent: true } } }
+        });
+      } else {
+        attendance = await prisma.attendance.create({
+          data: { date, student_id, status, batchId: batchId || null },
+          include: { Student: { include: { Parent: true } } }
+        });
+      }
+
+      if (status.toLowerCase() === 'absent' && attendance.Student?.Parent?.mobile) {
+        const message = `Vanakkam. Your ward ${attendance.Student.student_name} is marked ABSENT today (${date}). Please contact the tuition center for more details.`;
+        sendWhatsAppMessage(attendance.Student.Parent.mobile, message).catch(console.error);
+      }
+
+      savedRecords.push(attendance);
     }
 
-    return NextResponse.json({ attendance }, { status: 201 });
+    return NextResponse.json({ attendance: savedRecords, success: true }, { status: 201 });
   } catch (error) {
     console.error('Error creating attendance:', error);
     return NextResponse.json({ error: 'Failed to create attendance' }, { status: 500 });
@@ -83,8 +125,8 @@ export async function PUT(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    if (!['owner', 'admin'].includes(role)) {
-      return NextResponse.json({ error: 'Forbidden: Only owners can edit attendance records.' }, { status: 403 });
+    if (!['admin'].includes(role)) {
+      return NextResponse.json({ error: 'Forbidden: Only admins can edit attendance records.' }, { status: 403 });
     }
 
     const body = await request.json();

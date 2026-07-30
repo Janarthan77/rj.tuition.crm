@@ -17,7 +17,7 @@ export function useTuitionSettings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const fetchSettings = () => {
     api.getSettings()
       .then((data) => {
         setSettings(data.settings);
@@ -26,7 +26,20 @@ export function useTuitionSettings() {
         setError(err.message);
       })
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchSettings();
+
+    const handleUpdate = () => {
+      fetchSettings();
+    };
+
+    window.addEventListener('tuition-settings-updated', handleUpdate);
+    return () => {
+      window.removeEventListener('tuition-settings-updated', handleUpdate);
+    };
   }, []);
 
-  return { settings, loading, error };
+  return { settings, loading, error, refetch: fetchSettings };
 }
