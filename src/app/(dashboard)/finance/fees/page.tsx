@@ -25,6 +25,8 @@ import {
   BookOpen
 } from 'lucide-react';
 
+import { calculateStudentFeeStatus } from '@/lib/feeCalculator';
+
 export default function FeesPage() {
   const { data: session } = useSession();
   const router = useRouter();
@@ -96,6 +98,57 @@ export default function FeesPage() {
   useEffect(() => {
     fetchFeeData();
   }, []);
+
+  // Dynamic Statistics Calculations
+  const isStudent = userRole === 'student';
+  const isParent = userRole === 'parent';
+  const isReadOnly = isStudent || isParent;
+
+  const safeFees = Array.isArray(fees) ? fees : [];
+
+  const studentFeeStatuses = React.useMemo(() => {
+    return students.map(st => calculateStudentFeeStatus(st, safeFees));
+  }, [students, safeFees]);
+
+  const totalCollected = safeFees.reduce((sum, f) => sum + (Number(f.paid_amount) || 0), 0);
+  const totalOutstanding = studentFeeStatuses.reduce((sum, s) => sum + s.outstandingDue, 0);
+  const pendingInvoicesCount = studentFeeStatuses.filter(s => s.outstandingDue > 0).length;
+  const activeFeeStructuresCount = Math.max(batches.length, 1);
+
+  const handleGenerateBulkInvoices = async () => {
+    if (!students.length) return alert('No students found to generate invoices.');
+    if (!confirm(`Generate monthly fee invoices in Database for ${students.length} student(s)?`)) return;
+
+    setLoading(true);
+    try {
+      const invoices = students.map((st: any) => {
+        const sId = st.studentProfile?.id || st.id;
+        const monthlyFee = Number(st.studentProfile?.Batches?.[0]?.fee || st.Batches?.[0]?.fee || 1500);
+        return {
+          student_id: sId,
+          amount: monthlyFee,
+          paid_amount: 0,
+          due_amount: monthlyFee,
+          payment_date: new Date().toISOString().split('T')[0]
+        };
+      });
+
+      const res = await fetch('/api/fees', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bulk: true, invoices })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to generate invoices');
+
+      alert(`Successfully created ${data.count} fee invoices in Database!`);
+      fetchFeeData();
+    } catch (err: any) {
+      alert(err.message || 'Failed to generate invoices');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -215,17 +268,33 @@ export default function FeesPage() {
     document.body.removeChild(link);
   };
 
-  // Dynamic Statistics Calculations
-  const safeFees = Array.isArray(fees) ? fees : [];
-  const totalCollected = safeFees.reduce((sum, f) => sum + (Number(f.paid_amount) || 0), 0);
-  const totalOutstanding = safeFees.reduce((sum, f) => sum + (Number(f.due_amount) || 0), 0);
-  const pendingInvoicesCount = safeFees.filter(f => (Number(f.due_amount) || 0) > 0).length;
-  const activeFeeStructuresCount = Math.max(batches.length, 1);
+
+  const studentBatchIds = React.useMemo(() => {
+    if (isStudent && session?.user?.id) {
+      const studentObj = students.find((s: any) => s.id === session.user.id || s.userId === session.user.id || s.studentProfile?.userId === session.user.id);
+      const sBatches = studentObj?.studentProfile?.Batches || studentObj?.Batches || [];
+      return new Set(sBatches.map((b: any) => b.id));
+    }
+    return null;
+  }, [students, isStudent, session?.user?.id]);
+
+  const displayedBatches = React.useMemo(() => {
+    if (isStudent && studentBatchIds && studentBatchIds.size > 0) {
+      return batches.filter((b: any) => studentBatchIds.has(b.id));
+    }
+    return batches;
+  }, [batches, isStudent, studentBatchIds]);
+
+  const filteredDues = React.useMemo(() => {
+    return studentFeeStatuses.filter(s => {
+      const searchMatch = s.studentName.toLowerCase().includes(searchTerm.toLowerCase());
+      return s.outstandingDue > 0 && searchMatch;
+    });
+  }, [studentFeeStatuses, searchTerm]);
 
   const filteredFees = safeFees.filter(f => {
     const sName = (f.Student?.student_name || '').toLowerCase();
     const searchMatch = sName.includes(searchTerm.toLowerCase()) || (f.id || '').includes(searchTerm);
-    if (activeTab === 'dues') return searchMatch && (Number(f.due_amount) || 0) > 0;
     return searchMatch;
   });
 
@@ -235,7 +304,9 @@ export default function FeesPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
           <h1 className="text-3xl font-extrabold text-slate-800 tracking-tight">Fee Management</h1>
-          <p className="text-slate-500 mt-1">Manage student fees, track outstanding dues, and edit fee structures.</p>
+          <p className="text-slate-500 mt-1">
+            {isStudent ? 'View your fee payments, due status, and enrolled fee structure.' : 'Manage student fees, track outstanding dues, and edit fee structures.'}
+          </p>
         </div>
         <div className="flex items-center gap-3">
           <button 
@@ -245,12 +316,20 @@ export default function FeesPage() {
             <Download className="w-4 h-4" /> Export Report
           </button>
           {['admin', 'superadmin'].includes(userRole || '') && (
-            <button 
-              onClick={() => setIsAddFeeModalOpen(true)}
-              className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white rounded-full text-xs font-bold transition-all shadow-lg shadow-blue-500/25 hover:shadow-indigo-500/50"
-            >
-              <Plus className="w-4 h-4" /> Collect Fee
-            </button>
+            <>
+              <button 
+                onClick={handleGenerateBulkInvoices}
+                className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 text-blue-700 border border-blue-100 rounded-full hover:bg-blue-100 transition-all text-xs font-bold shadow-sm"
+              >
+                <BookOpen className="w-4 h-4" /> Generate Invoices in DB
+              </button>
+              <button 
+                onClick={() => setIsAddFeeModalOpen(true)}
+                className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white rounded-full text-xs font-bold transition-all shadow-lg shadow-blue-500/25 hover:shadow-indigo-500/50"
+              >
+                <Plus className="w-4 h-4" /> Collect Fee
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -261,10 +340,10 @@ export default function FeesPage() {
           <div className="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center mb-3">
             <CheckCircle2 className="w-6 h-6 text-emerald-700" />
           </div>
-          <h3 className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Total Collected</h3>
+          <h3 className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">{isStudent ? 'Total Paid' : 'Total Collected'}</h3>
           <p className="text-3xl font-black text-slate-800 mt-1">₹{totalCollected.toLocaleString()}</p>
           <span className="inline-flex items-center gap-1 mt-2 text-emerald-700 text-xs font-bold">
-            <ArrowUpRight className="w-3.5 h-3.5" /> 100% Verified Payments
+            <ArrowUpRight className="w-3.5 h-3.5" /> {isStudent ? 'Verified Payments' : '100% Verified Payments'}
           </span>
         </motion.div>
 
@@ -272,7 +351,7 @@ export default function FeesPage() {
           <div className="w-12 h-12 bg-rose-50 rounded-2xl flex items-center justify-center mb-3">
             <AlertCircle className="w-6 h-6 text-rose-600" />
           </div>
-          <h3 className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Outstanding Dues</h3>
+          <h3 className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">{isStudent ? 'My Balance Due' : 'Outstanding Dues'}</h3>
           <p className="text-3xl font-black text-slate-800 mt-1">₹{totalOutstanding.toLocaleString()}</p>
           <span className="inline-flex items-center gap-1 mt-2 text-rose-600 text-xs font-bold">
             <ArrowDownRight className="w-3.5 h-3.5" /> Pending Balance Dues
@@ -283,10 +362,10 @@ export default function FeesPage() {
           <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center mb-3">
             <Clock className="w-6 h-6 text-amber-700" />
           </div>
-          <h3 className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Pending Invoices</h3>
-          <p className="text-3xl font-black text-slate-800 mt-1">{pendingInvoicesCount}</p>
+          <h3 className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">{isStudent ? 'Payment Status' : 'Pending Invoices'}</h3>
+          <p className="text-3xl font-black text-slate-800 mt-1">{isStudent ? (totalOutstanding > 0 ? 'Pending' : 'Cleared') : pendingInvoicesCount}</p>
           <span className="inline-flex items-center gap-1 mt-2 text-amber-700 text-xs font-bold">
-            Action Required
+            {isStudent ? (totalOutstanding > 0 ? 'Due Pending' : 'All Settled') : 'Action Required'}
           </span>
         </motion.div>
 
@@ -294,10 +373,12 @@ export default function FeesPage() {
           <div className="w-12 h-12 bg-blue-500/10 rounded-2xl flex items-center justify-center mb-3">
             <CreditCard className="w-6 h-6 text-blue-400" />
           </div>
-          <h3 className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Active Fee Structures</h3>
-          <p className="text-3xl font-black text-slate-800 mt-1">{activeFeeStructuresCount}</p>
+          <h3 className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">{isStudent ? 'Monthly Fee Plan' : 'Active Fee Structures'}</h3>
+          <p className="text-3xl font-black text-slate-800 mt-1">
+            {isStudent ? `₹${Number(displayedBatches[0]?.fee || 1500).toLocaleString()}` : activeFeeStructuresCount}
+          </p>
           <span className="inline-flex items-center gap-1 mt-2 text-blue-400 text-xs font-bold">
-            Configured Plans
+            {isStudent ? 'Enrolled Batch Fee' : 'Configured Plans'}
           </span>
         </motion.div>
       </div>
@@ -342,7 +423,7 @@ export default function FeesPage() {
         {/* Tab View Content */}
         {activeTab === 'structures' ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 py-4">
-            {batches.map(b => (
+            {displayedBatches.map(b => (
               <div key={b.id} className="bg-slate-50 p-6 rounded-2xl border border-slate-100 space-y-4 hover:border-blue-100 transition-all">
                 <div className="flex justify-between items-center">
                   <h3 className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
@@ -368,6 +449,81 @@ export default function FeesPage() {
               </div>
             ))}
           </div>
+        ) : activeTab === 'dues' ? (
+          <div className="overflow-x-auto flex-1">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-100 text-slate-500 text-[11px] font-extrabold uppercase tracking-wider bg-slate-50">
+                  <th className="py-3.5 px-4">Student Details</th>
+                  <th className="py-3.5 px-4">Batch / Class</th>
+                  <th className="py-3.5 px-4">Total Expected</th>
+                  <th className="py-3.5 px-4">Paid Amount</th>
+                  <th className="py-3.5 px-4">Outstanding Due</th>
+                  <th className="py-3.5 px-4">Rule Status</th>
+                  <th className="py-3.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {loading ? (
+                  <tr><td colSpan={7} className="text-center py-12 text-slate-500 font-medium"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-500" />Loading fee dues...</td></tr>
+                ) : filteredDues.length === 0 ? (
+                  <tr><td colSpan={7} className="text-center py-12 text-slate-500 font-medium">No outstanding fee dues found. All student fees are up to date!</td></tr>
+                ) : (
+                  filteredDues.map((dueItem, i) => (
+                    <tr key={dueItem.studentId || i} className="hover:bg-blue-50/40 transition-colors group">
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-700 flex items-center justify-center font-extrabold text-xs shrink-0 shadow-sm">
+                            {dueItem.studentName.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <span className="font-extrabold text-slate-800 text-sm block">{dueItem.studentName}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="bg-slate-50 text-slate-600 px-3 py-1 rounded-lg text-xs font-bold border border-slate-200">
+                          {dueItem.className}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs font-bold text-slate-700">
+                        ₹{dueItem.totalExpectedFee.toLocaleString()}
+                      </td>
+                      <td className="py-3.5 px-4 text-xs font-bold text-emerald-700">
+                        ₹{dueItem.totalPaid.toLocaleString()}
+                      </td>
+                      <td className="py-3.5 px-4 text-xs font-black text-rose-600">
+                        ₹{dueItem.outstandingDue.toLocaleString()}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold border ${
+                          dueItem.isOverdue ? 'bg-rose-50 text-rose-600 border-rose-100' : 'bg-amber-50 text-amber-700 border-amber-100'
+                        }`}>
+                          <Clock className="w-3.5 h-3.5" />
+                          {dueItem.statusText}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        {['admin', 'superadmin'].includes(userRole || '') && (
+                          <button
+                            onClick={() => {
+                              setSelectedStudentId(dueItem.studentId);
+                              setAmountInput(String(dueItem.monthlyFee));
+                              setPaidAmountInput(String(dueItem.outstandingDue));
+                              setIsAddFeeModalOpen(true);
+                            }}
+                            className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-3.5 py-1.5 rounded-xl text-xs font-extrabold shadow-sm hover:opacity-90 transition-all"
+                          >
+                            Collect Fee
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <div className="overflow-x-auto flex-1">
             <table className="w-full text-left border-collapse">
@@ -387,7 +543,9 @@ export default function FeesPage() {
                 {loading ? (
                   <tr><td colSpan={8} className="text-center py-12 text-slate-500 font-medium"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-500" />Loading fee records...</td></tr>
                 ) : filteredFees.length === 0 ? (
-                  <tr><td colSpan={8} className="text-center py-12 text-slate-500 font-medium">No fee transactions found. Click "Collect Fee" to record one!</td></tr>
+                  <tr><td colSpan={8} className="text-center py-12 text-slate-500 font-medium">
+                    {isStudent ? 'No fee records found for your account.' : 'No fee transactions found. Click "Collect Fee" to record one!'}
+                  </td></tr>
                 ) : (
                   filteredFees.map((f, i) => {
                     const studentName = f.Student?.student_name || 'Student';
@@ -771,68 +929,119 @@ export default function FeesPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40"
+              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 print:hidden"
               onClick={() => setIsReceiptModalOpen(false)}
             />
             <motion.div 
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl p-8 z-50 shadow-2xl border border-slate-100 print:shadow-none print:bg-white"
+              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-xl bg-white rounded-3xl p-8 z-50 shadow-2xl border border-slate-100 print:static print:transform-none print:w-full print:max-w-none print:shadow-none print:border-none print:p-0 print:m-0"
             >
-              <div className="flex justify-between items-center mb-6 border-b border-slate-100 pb-4">
-                <div>
-                  <h2 className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">FEE RECEIPT</h2>
-                  <p className="text-xs text-slate-500 font-mono mt-0.5">REC-{selectedReceipt.id?.slice(0,6).toUpperCase()}</p>
+              {/* Printable Receipt Card */}
+              <div className="printable-receipt-card bg-white p-6 rounded-2xl border border-slate-200 print:border-none print:p-0">
+                {/* Printable Header Branding */}
+                <div className="flex justify-between items-start border-b border-slate-200 pb-6 mb-6">
+                  <div>
+                    <h1 className="text-2xl font-black text-slate-800 tracking-tight">Janarthanan's Tuition Center</h1>
+                    <p className="text-xs text-blue-700 font-bold mt-1">Premium Tuition & Academic Excellence</p>
+                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">7/81, KS Shanmugavel Nadar Street, VVR Nagar, Sayalgudi</p>
+                  </div>
+                  <div className="text-right">
+                    <span className="inline-block bg-blue-50 text-blue-700 border border-blue-100 text-xs font-black px-3 py-1 rounded-lg uppercase tracking-wider mb-2">
+                      OFFICIAL FEE RECEIPT
+                    </span>
+                    <p className="text-xs font-mono font-bold text-slate-700">NO: REC-{selectedReceipt.id?.slice(0, 8).toUpperCase()}</p>
+                    <p className="text-xs text-slate-500 font-medium mt-0.5">Date: {selectedReceipt.payment_date || new Date().toISOString().split('T')[0]}</p>
+                  </div>
+                  <button 
+                    onClick={() => setIsReceiptModalOpen(false)}
+                    className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-50 print:hidden absolute top-4 right-4"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
-                <button 
-                  onClick={() => setIsReceiptModalOpen(false)}
-                  className="p-2 text-slate-500 hover:text-slate-600 rounded-full hover:bg-slate-50"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+
+                {/* Student Details Grid */}
+                <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 mb-6 text-xs">
+                  <div>
+                    <span className="text-slate-500 font-bold uppercase tracking-wider block text-[10px]">Student Name</span>
+                    <span className="font-extrabold text-slate-800 text-sm mt-0.5 block">{selectedReceipt.Student?.student_name || 'Student'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 font-bold uppercase tracking-wider block text-[10px]">Class / Batch</span>
+                    <span className="font-bold text-slate-700 text-xs mt-0.5 block">{selectedReceipt.Student?.class_name || selectedReceipt.Student?.Batches?.[0]?.name || 'Standard 10'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 font-bold uppercase tracking-wider block text-[10px]">Student ID</span>
+                    <span className="font-mono text-slate-600 mt-0.5 block">{selectedReceipt.student_id?.slice(0,10)}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 font-bold uppercase tracking-wider block text-[10px]">Payment Status</span>
+                    <span className={`inline-block font-extrabold mt-0.5 text-xs ${
+                      Number(selectedReceipt.due_amount || 0) <= 0 ? 'text-emerald-700' : 'text-amber-700'
+                    }`}>
+                      {Number(selectedReceipt.due_amount || 0) <= 0 ? '✓ FULLY PAID' : '⚠️ PARTIAL PAYMENT'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Fee Particulars Table */}
+                <div className="mb-6 overflow-hidden rounded-xl border border-slate-200">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-700 font-extrabold border-b border-slate-200">
+                        <th className="p-3">Particulars / Fee Description</th>
+                        <th className="p-3 text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      <tr>
+                        <td className="p-3 font-bold text-slate-800">Monthly Tuition Fee Payment</td>
+                        <td className="p-3 text-right font-bold text-slate-800">₹{Number(selectedReceipt.amount || 0).toLocaleString()}</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-slate-50 border-t border-slate-200">
+                        <td className="p-3 font-extrabold text-slate-700">Total Billed Fee:</td>
+                        <td className="p-3 text-right font-extrabold text-slate-800">₹{Number(selectedReceipt.amount || 0).toLocaleString()}</td>
+                      </tr>
+                      <tr className="bg-emerald-50/50">
+                        <td className="p-3 font-extrabold text-emerald-800">Amount Paid:</td>
+                        <td className="p-3 text-right font-black text-emerald-700 text-sm">₹{Number(selectedReceipt.paid_amount || 0).toLocaleString()}</td>
+                      </tr>
+                      <tr className="bg-rose-50/30">
+                        <td className="p-3 font-bold text-rose-700">Remaining Balance Due:</td>
+                        <td className="p-3 text-right font-bold text-rose-600">₹{Number(selectedReceipt.due_amount || 0).toLocaleString()}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+
+                {/* Official Stamp & Sign Footer */}
+                <div className="pt-6 border-t border-slate-200 flex justify-between items-end text-xs">
+                  <div>
+                    <p className="text-slate-600 font-medium italic">Thank you for your payment!</p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">Computer-generated official tuition fee receipt.</p>
+                  </div>
+                  <div className="text-right">
+                    <div className="h-10 border-b border-slate-400 w-36 mb-1 ml-auto"></div>
+                    <p className="text-[11px] font-extrabold text-slate-700 uppercase">Authorized Signature</p>
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-4 text-xs">
-                <div className="flex justify-between py-2 border-b border-slate-100 border-dashed">
-                  <span className="font-bold text-slate-500">Student Name:</span>
-                  <span className="font-extrabold text-slate-800">{selectedReceipt.Student?.student_name || 'Student'}</span>
-                </div>
-                <div className="flex justify-between py-2 border-b border-slate-100 border-dashed">
-                  <span className="font-bold text-slate-500">Class / Batch:</span>
-                  <span className="font-bold text-slate-800">{selectedReceipt.Student?.class_name || 'Standard 10'}</span>
-                </div>
-                <div className="flex justify-between py-2 border-b border-slate-100 border-dashed">
-                  <span className="font-bold text-slate-500">Payment Date:</span>
-                  <span className="font-bold text-slate-800">{selectedReceipt.payment_date || 'N/A'}</span>
-                </div>
-
-                <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl space-y-2 mt-4">
-                  <div className="flex justify-between text-slate-600 font-bold">
-                    <span>Total Fee Amount:</span>
-                    <span>₹{Number(selectedReceipt.amount || 0).toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between text-emerald-700 font-extrabold text-sm">
-                    <span>Paid Amount:</span>
-                    <span>₹{Number(selectedReceipt.paid_amount || 0).toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between text-rose-600 font-extrabold pt-2 border-t border-slate-100">
-                    <span>Remaining Due:</span>
-                    <span>₹{Number(selectedReceipt.due_amount || 0).toLocaleString()}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-8 flex justify-between items-center">
+              {/* Action Buttons (Hidden when printing) */}
+              <div className="mt-6 flex justify-between items-center print:hidden border-t border-slate-100 pt-4">
                 <button 
                   onClick={() => window.print()}
-                  className="bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 px-5 py-2.5 rounded-xl font-bold transition-all shadow-sm text-xs flex items-center gap-2"
+                  className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-2.5 rounded-xl font-extrabold transition-all shadow-md shadow-blue-500/20 hover:opacity-90 text-xs flex items-center gap-2"
                 >
-                  <Printer className="w-4 h-4" /> Print Receipt
+                  <Printer className="w-4 h-4" /> Print / Save as PDF
                 </button>
                 <button 
                   onClick={() => setIsReceiptModalOpen(false)}
-                  className="px-5 py-2.5 text-slate-600 font-bold hover:bg-white rounded-xl text-xs"
+                  className="px-5 py-2.5 text-slate-600 font-bold hover:bg-slate-50 rounded-xl text-xs border border-slate-200"
                 >
                   Close
                 </button>

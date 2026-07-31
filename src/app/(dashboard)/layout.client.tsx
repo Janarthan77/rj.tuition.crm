@@ -182,9 +182,11 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           {navSections.map((section) => {
             if (!section.roles.includes(userRole)) return null;
             const filteredItems = section.items.filter((item) => {
-              if (item.href === '/users/teachers' || item.href === '/users/parents' || item.href === '/finance' || item.href === '/communications' || item.href === '/settings') return userRole === 'admin';
-              if (item.href === '/users/students') return userRole === 'admin' || userRole === 'teacher';
+              if (item.href === '/users/teachers' || item.href === '/finance' || item.href === '/communications' || item.href === '/settings') return userRole === 'admin';
+              if (item.href === '/users/students' || item.href === '/users/parents') return userRole === 'admin' || userRole === 'teacher';
               if (item.href === '/batches') return userRole === 'admin' || userRole === 'teacher' || userRole === 'student';
+              if (item.href === '/reports') return userRole === 'admin' || userRole === 'teacher';
+              if (item.href === '/ai-features') return userRole === 'admin' || userRole === 'teacher';
               return true;
             });
             if (!filteredItems.length) return null;
@@ -223,7 +225,12 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                         <span style={{ position: 'absolute', left: 0, top: '20%', bottom: '20%', width: '3px', background: 'linear-gradient(to bottom, #2563eb, #4f46e5)', borderRadius: '0 3px 3px 0', boxShadow: '0 0 6px rgba(37,99,235,0.4)' }} />
                       )}
                       <item.icon style={{ width: '16px', height: '16px', flexShrink: 0 }} />
-                      {item.label}
+                      <span className="flex-1">{item.label}</span>
+                      {item.href === '/ai-features' && (
+                        <span className="text-[10px] font-black bg-blue-50 text-blue-600 border border-blue-100 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                          Soon
+                        </span>
+                      )}
                     </Link>
                   );
                 })}

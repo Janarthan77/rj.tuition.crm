@@ -5,7 +5,7 @@ import { useEffect, useState, useMemo } from 'react';
 import {
   Loader2, GraduationCap, UsersRound, CalendarDays,
   ClipboardCheck, ArrowRight, BookOpen, PenTool,
-  TrendingUp, Users, Wallet, FileText, Sparkles
+  TrendingUp, Users, Wallet, FileText, Sparkles, Megaphone
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -21,28 +21,134 @@ type User = {
 export default function Dashboard() {
   const { data: session } = useSession();
   const userRole = session?.user?.role;
-  const userName = session?.user?.name || 'Admin';
+  const userId = session?.user?.id;
+  const userName = session?.user?.name || 'User';
   const [users, setUsers] = useState<User[]>([]);
+  const [batches, setBatches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { fetchUsers(); }, []);
+  const [finTransactions, setFinTransactions] = useState<any[]>([]);
+  const [notices, setNotices] = useState<any[]>([]);
 
-  const fetchUsers = async () => {
+  useEffect(() => { fetchDashboardData(); }, []);
+
+  const fetchDashboardData = async () => {
     try {
-      const res = await fetch('/api/users');
-      if (!res.ok) throw new Error('Failed to fetch users');
-      const data = await res.json();
-      setUsers(data.users || []);
+      const [usersRes, batchesRes, finRes, noticeRes] = await Promise.all([
+        fetch('/api/users').then(r => r.json()).catch(() => ({ users: [] })),
+        fetch('/api/batches').then(r => r.json()).catch(() => ({ batches: [] })),
+        fetch('/api/finance').then(r => r.json()).catch(() => ({ transactions: [] })),
+        fetch('/api/notices').then(r => r.json()).catch(() => ({ notices: [] })),
+      ]);
+      setUsers(usersRes.users || []);
+      setBatches(batchesRes.batches || []);
+      setFinTransactions(finRes.transactions || []);
+      setNotices(noticeRes.notices || []);
     } catch (error) {
-      console.error('Failed to fetch users:', error);
+      console.error('Failed to fetch dashboard data:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  const students = useMemo(() => users.filter(u => u.role === 'student'), [users]);
+  const isTeacher = userRole === 'teacher';
+
+  // 1. Assigned Batches for Teacher
+  const assignedBatches = useMemo(() => {
+    if (!isTeacher) return batches;
+    return batches.filter((b: any) => b.teacherId === userId || b.Teacher?.id === userId);
+  }, [batches, isTeacher, userId]);
+
+  // 2. Assigned Students for Teacher
+  const assignedStudents = useMemo(() => {
+    const allStudents = users.filter(u => u.role === 'student');
+    if (!isTeacher) return allStudents;
+
+    const assignedBatchIds = new Set(assignedBatches.map((b: any) => b.id));
+    const assignedStudentIdsFromBatches = new Set<string>();
+
+    assignedBatches.forEach((b: any) => {
+      if (Array.isArray(b.Students)) {
+        b.Students.forEach((st: any) => {
+          if (st.id) assignedStudentIdsFromBatches.add(st.id);
+        });
+      }
+    });
+
+    return allStudents.filter((st: any) => {
+      if (st.studentProfile?.teacherId === userId || (st as any).teacherId === userId) return true;
+      if (st.id && assignedStudentIdsFromBatches.has(st.id)) return true;
+      if (st.studentProfile?.id && assignedStudentIdsFromBatches.has(st.studentProfile.id)) return true;
+
+      const studentBatches = st.studentProfile?.Batches || (st as any).Batches || [];
+      if (studentBatches.some((sb: any) => assignedBatchIds.has(sb.id) || sb.teacherId === userId)) {
+        return true;
+      }
+
+      return false;
+    });
+  }, [users, assignedBatches, isTeacher, userId]);
+
+  // 3. Assigned Parents for Teacher
+  const assignedParents = useMemo(() => {
+    const allParents = users.filter(u => u.role === 'parent');
+    if (!isTeacher) return allParents;
+
+    const parentIdentifiers = new Set<string>();
+
+    assignedStudents.forEach((st: any) => {
+      const pId = st.studentProfile?.parentId || (st as any).parentId;
+      if (pId) parentIdentifiers.add(pId);
+
+      const pUserId = st.studentProfile?.Parent?.userId || st.studentProfile?.Parent?.User?.id;
+      if (pUserId) parentIdentifiers.add(pUserId);
+
+      const pName = st.studentProfile?.Parent?.name;
+      if (pName) parentIdentifiers.add(pName);
+    });
+
+    return allParents.filter((p: any) => {
+      if (p.id && parentIdentifiers.has(p.id)) return true;
+      if ((p as any).parentProfile?.id && parentIdentifiers.has((p as any).parentProfile.id)) return true;
+      if (p.name && parentIdentifiers.has(p.name)) return true;
+
+      const parentStudents = (p as any).parentProfile?.students || [];
+      if (parentStudents.some((ps: any) => assignedStudents.some((as: any) => as.id === ps.userId || as.studentProfile?.id === ps.id || as.id === ps.id))) {
+        return true;
+      }
+
+      return false;
+    });
+  }, [users, assignedStudents, isTeacher]);
+
   const teachers = useMemo(() => users.filter(u => u.role === 'teacher'), [users]);
-  const parents = useMemo(() => users.filter(u => u.role === 'parent'), [users]);
+
+  // Month-End Salary Alert Intimation Logic for Admin Dashboard
+  const today = useMemo(() => new Date(), []);
+  const currentMonthName = useMemo(() => today.toLocaleString('default', { month: 'long' }), [today]);
+  const daysInMonth = useMemo(() => new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate(), [today]);
+  const isEndOfMonth = today.getDate() >= Math.max(1, daysInMonth - 5);
+
+  const pendingSalaryTeachers = useMemo(() => {
+    if (['teacher', 'parent', 'student'].includes(userRole || '')) return [];
+    return teachers.filter(t => {
+      const isPaid = finTransactions.some((tx: any) => {
+        if (tx.type !== 'Salary') return false;
+        const d = new Date(tx.date);
+        return d.getFullYear() === today.getFullYear() && 
+               d.getMonth() === today.getMonth() &&
+               (tx.description?.toLowerCase().includes(t.name.toLowerCase()) || tx.description?.includes(t.id));
+      });
+      return !isPaid;
+    });
+  }, [teachers, finTransactions, userRole, today]);
+
+  const showSalaryAlert = isEndOfMonth && pendingSalaryTeachers.length > 0;
+
+  const todayNotices = useMemo(() => {
+    const todayStr = new Date().toDateString();
+    return notices.filter((n: any) => new Date(n.createdAt).toDateString() === todayStr);
+  }, [notices]);
 
   if (loading) {
     return (
@@ -62,45 +168,85 @@ export default function Dashboard() {
     );
   }
 
-  const statCards = [
-    {
-      label: 'Total Students',
-      value: students.length,
-      sub: 'Active Enrolled Students',
-      icon: GraduationCap,
-      gradient: 'linear-gradient(135deg, #6366f1 0%, #818cf8 100%)',
-      glow: 'rgba(99, 102, 241, 0.4)',
-      borderTop: '#6366f1',
-    },
-    {
-      label: 'Teachers',
-      value: teachers.length,
-      sub: 'Faculty Members',
-      icon: UsersRound,
-      gradient: 'linear-gradient(135deg, #10b981 0%, #34d399 100%)',
-      glow: 'rgba(16, 185, 129, 0.4)',
-      borderTop: '#10b981',
-    },
-    {
-      label: 'Parents',
-      value: parents.length,
-      sub: 'Parent Contacts',
-      icon: Users,
-      gradient: 'linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%)',
-      glow: 'rgba(245, 158, 11, 0.4)',
-      borderTop: '#f59e0b',
-    },
-    {
-      label: 'Academics',
-      value: null,
-      sub: 'Schedules & Classes',
-      icon: CalendarDays,
-      gradient: 'linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%)',
-      glow: 'rgba(139, 92, 246, 0.4)',
-      borderTop: '#8b5cf6',
-      link: { href: '/batches', label: 'View Batches' },
-    },
-  ];
+  const statCards = isTeacher
+    ? [
+        {
+          label: 'Assigned Students',
+          value: assignedStudents.length,
+          sub: 'Assigned Enrolled Students',
+          icon: GraduationCap,
+          gradient: 'linear-gradient(135deg, #6366f1 0%, #818cf8 100%)',
+          glow: 'rgba(99, 102, 241, 0.4)',
+          borderTop: '#6366f1',
+        },
+        {
+          label: 'Assigned Batches',
+          value: assignedBatches.length,
+          sub: 'Active Assigned Batches',
+          icon: CalendarDays,
+          gradient: 'linear-gradient(135deg, #10b981 0%, #34d399 100%)',
+          glow: 'rgba(16, 185, 129, 0.4)',
+          borderTop: '#10b981',
+        },
+        {
+          label: 'Assigned Parents',
+          value: assignedParents.length,
+          sub: 'Parent Contacts of Students',
+          icon: Users,
+          gradient: 'linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%)',
+          glow: 'rgba(245, 158, 11, 0.4)',
+          borderTop: '#f59e0b',
+        },
+        {
+          label: 'Academics',
+          value: null,
+          sub: 'Schedules & Classes',
+          icon: BookOpen,
+          gradient: 'linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%)',
+          glow: 'rgba(139, 92, 246, 0.4)',
+          borderTop: '#8b5cf6',
+          link: { href: '/batches', label: 'View Batches' },
+        },
+      ]
+    : [
+        {
+          label: 'Total Students',
+          value: users.filter(u => u.role === 'student').length,
+          sub: 'Active Enrolled Students',
+          icon: GraduationCap,
+          gradient: 'linear-gradient(135deg, #6366f1 0%, #818cf8 100%)',
+          glow: 'rgba(99, 102, 241, 0.4)',
+          borderTop: '#6366f1',
+        },
+        {
+          label: 'Teachers',
+          value: teachers.length,
+          sub: 'Faculty Members',
+          icon: UsersRound,
+          gradient: 'linear-gradient(135deg, #10b981 0%, #34d399 100%)',
+          glow: 'rgba(16, 185, 129, 0.4)',
+          borderTop: '#10b981',
+        },
+        {
+          label: 'Parents',
+          value: users.filter(u => u.role === 'parent').length,
+          sub: 'Parent Contacts',
+          icon: Users,
+          gradient: 'linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%)',
+          glow: 'rgba(245, 158, 11, 0.4)',
+          borderTop: '#f59e0b',
+        },
+        {
+          label: 'Academics',
+          value: null,
+          sub: 'Schedules & Classes',
+          icon: CalendarDays,
+          gradient: 'linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%)',
+          glow: 'rgba(139, 92, 246, 0.4)',
+          borderTop: '#8b5cf6',
+          link: { href: '/batches', label: 'View Batches' },
+        },
+      ];
 
   const quickActions = [
     {
@@ -155,6 +301,64 @@ export default function Dashboard() {
 
   return (
     <div style={{ padding: '28px', background: 'var(--background)', minHeight: 'calc(100vh - 68px)', fontFamily: 'var(--font-poppins), Poppins, sans-serif' }}>
+
+      {/* Month-End Salary Reminder Alert Banner */}
+      {showSalaryAlert && (
+        <div className="mb-6 bg-gradient-to-r from-amber-500 via-rose-500 to-indigo-600 text-white p-5 rounded-2xl shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 animate-in slide-in-from-top duration-300 border border-white/20">
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-white/20 rounded-xl backdrop-blur-md shrink-0">
+              <Wallet className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h3 className="font-extrabold text-base flex items-center gap-2">
+                📢 Month-End Teacher Salary Reminder ({currentMonthName} {today.getFullYear()})
+              </h3>
+              <p className="text-xs text-amber-50 font-medium mt-0.5">
+                Today is month-end period ({today.getDate()}/{today.getMonth() + 1}/{today.getFullYear()}). Salary is pending for {pendingSalaryTeachers.length} teacher(s): <span className="font-bold underline">{pendingSalaryTeachers.map(t => t.name).join(', ')}</span>.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/finance"
+            className="bg-white text-slate-800 hover:bg-slate-50 px-5 py-2.5 rounded-xl text-xs font-black transition-all shadow-lg hover:shadow-xl shrink-0"
+          >
+            Pay Salary Now
+          </Link>
+        </div>
+      )}
+
+      {/* Center Notice Board Today's Announcements Banner */}
+      {todayNotices.length > 0 && (
+        <div className="mb-6 bg-slate-900 border border-slate-800 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden">
+          <div className="flex justify-between items-center mb-4 border-b border-slate-800 pb-3">
+            <div className="flex items-center gap-2">
+              <Megaphone className="w-5 h-5 text-blue-400 animate-pulse" />
+              <h3 className="font-extrabold text-sm text-white" style={{ color: '#ffffff' }}>Today's Center Announcements</h3>
+            </div>
+            {userRole === 'admin' && (
+              <Link href="/communications" className="text-xs font-bold text-blue-400 hover:underline">
+                Manage Notices ({notices.length}) →
+              </Link>
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {todayNotices.slice(0, 2).map((notice: any) => (
+              <div key={notice.id} className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700/80 space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 uppercase tracking-wider">
+                    {notice.category}
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    Today
+                  </span>
+                </div>
+                <h4 className="font-bold text-sm text-white" style={{ color: '#ffffff' }}>{notice.title}</h4>
+                <p className="text-xs text-slate-300 line-clamp-2">{notice.content}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ========================
           WELCOME HERO BANNER
@@ -416,3 +620,4 @@ export default function Dashboard() {
     </div>
   );
 }
+

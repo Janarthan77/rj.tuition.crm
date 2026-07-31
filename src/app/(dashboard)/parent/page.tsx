@@ -3,7 +3,8 @@
 import { useSession } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, Users, BookOpen, Wallet, ClipboardCheck, TrendingUp, Calendar, CheckCircle2, XCircle, Clock } from 'lucide-react';
+import { Loader2, Users, BookOpen, Wallet, ClipboardCheck, TrendingUp, Calendar, CheckCircle2, XCircle, Clock, Megaphone } from 'lucide-react';
+import Link from 'next/link';
 
 export default function ParentDashboard() {
   const { data: session } = useSession();
@@ -23,6 +24,8 @@ export default function ParentDashboard() {
   const [fees, setFees] = useState<any[]>([]);
   const [homework, setHomework] = useState<any[]>([]);
   const [exams, setExams] = useState<any[]>([]);
+  const [linkedStudents, setLinkedStudents] = useState<any[]>([]);
+  const [notices, setNotices] = useState<any[]>([]);
 
   useEffect(() => {
     // Fetch all data
@@ -32,11 +35,15 @@ export default function ParentDashboard() {
       fetch('/api/fees', opts).then(r => r.json()),
       fetch('/api/homework', opts).then(r => r.json()),
       fetch('/api/exams', opts).then(r => r.json()),
-    ]).then(([attData, feeData, hwData, examData]) => {
+      fetch('/api/users?role=student', opts).then(r => r.json()),
+      fetch('/api/notices', opts).then(r => r.json()),
+    ]).then(([attData, feeData, hwData, examData, studentData, noticeData]) => {
       setAttendance(attData.attendance || []);
       setFees(feeData.fees || []);
       setHomework(hwData.assignments || []);
       setExams(examData.exams || []);
+      setLinkedStudents(studentData.users || []);
+      setNotices(noticeData.notices || []);
     }).catch(console.error).finally(() => setLoading(false));
   }, []);
 
@@ -50,7 +57,7 @@ export default function ParentDashboard() {
 
   // Calculate attendance %
   const totalAttendance = attendance.length;
-  const presentCount = attendance.filter(a => a.status === 'Present').length;
+  const presentCount = attendance.filter(a => a.status === 'Present' || a.status === 'present').length;
   const attendancePercentage = totalAttendance === 0 ? 0 : Math.round((presentCount / totalAttendance) * 100);
 
   // Calculate fees
@@ -62,8 +69,7 @@ export default function ParentDashboard() {
   let completedHw = 0;
   let pendingHw = 0;
   homework.forEach(hw => {
-    // Basic counting if we don't strictly filter by child ID yet
-    const hasStudentSub = hw.Submissions?.some((s: any) => s.status === 'Completed' || s.status === 'Graded');
+    const hasStudentSub = hw.Submissions?.some((s: any) => s.status === 'Completed' || s.status === 'Graded' || s.status === 'completed');
     if (hasStudentSub) {
       completedHw++;
     } else {
@@ -71,15 +77,49 @@ export default function ParentDashboard() {
     }
   });
 
+  const todayStr = new Date().toDateString();
+  const todayNotices = notices.filter(n => new Date(n.createdAt).toDateString() === todayStr);
+
   return (
     <div className="min-h-screen bg-[#f9fafb] p-6 lg:p-8">
       {/* Header Banner */}
       <div className="mb-8 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-700 p-8 text-white shadow-lg">
         <h1 className="text-3xl font-black mb-2">Parent Dashboard</h1>
-        <p className="text-blue-100 text-lg">
-          Welcome back, {session?.user?.name || 'Parent'}. Here is your child's recent academic overview.
+        <p className="text-blue-100 text-base">
+          Track your child's academic progress, attendance records, fee status, and homework assignments in real time.
         </p>
       </div>
+
+      {/* Center Notice Board Today's Announcements Banner */}
+      {todayNotices.length > 0 && (
+        <div className="mb-6 bg-slate-900 border border-slate-800 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden">
+          <div className="flex justify-between items-center mb-4 border-b border-slate-800 pb-3">
+            <div className="flex items-center gap-2">
+              <Megaphone className="w-5 h-5 text-blue-400 animate-pulse" />
+              <h3 className="font-extrabold text-sm text-white" style={{ color: '#ffffff' }}>Today's Center Announcements</h3>
+            </div>
+            <span className="text-[10px] font-extrabold bg-blue-500/20 border border-blue-400/30 text-blue-300 px-3 py-1 rounded-full uppercase tracking-wider">
+              {todayNotices.length} Active Notice(s)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {todayNotices.slice(0, 2).map((notice: any) => (
+              <div key={notice.id} className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700/80 space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 uppercase tracking-wider">
+                    {notice.category}
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    Today
+                  </span>
+                </div>
+                <h4 className="font-bold text-sm text-white" style={{ color: '#ffffff' }}>{notice.title}</h4>
+                <p className="text-xs text-slate-300 line-clamp-2">{notice.content}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
@@ -155,9 +195,13 @@ export default function ParentDashboard() {
                       <p className="text-sm text-slate-500">{record.Student?.student_name || 'Student'}</p>
                     </div>
                     <div>
-                      {record.status === 'Present' ? (
+                      {record.status?.toLowerCase() === 'present' ? (
                         <span className="flex items-center gap-1 text-sm font-medium text-emerald-600 bg-emerald-50 px-2 py-1 rounded-md">
                           <CheckCircle2 className="w-4 h-4" /> Present
+                        </span>
+                      ) : record.status?.toLowerCase() === 'late' ? (
+                        <span className="flex items-center gap-1 text-sm font-medium text-amber-600 bg-amber-50 px-2 py-1 rounded-md">
+                          <Clock className="w-4 h-4" /> Late
                         </span>
                       ) : (
                         <span className="flex items-center gap-1 text-sm font-medium text-rose-600 bg-rose-50 px-2 py-1 rounded-md">

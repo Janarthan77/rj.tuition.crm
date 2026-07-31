@@ -106,7 +106,7 @@ export default function ExamsPage() {
       ];
 
       setExams(loadedExams);
-      setBatches(dbBatches.length > 0 ? dbBatches : fallbackBatches);
+      setBatches(dbBatches);
       setSubjects(dbSubjects.length > 0 ? dbSubjects : fallbackSubjects);
       setStudents(dbStudents);
 

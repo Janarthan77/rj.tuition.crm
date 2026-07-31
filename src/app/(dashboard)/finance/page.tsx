@@ -151,21 +151,110 @@ export default function FinancePage() {
   const totalExpensesAll = expenseTotal + salaryTotal;
   const netProfit = totalIncome - totalExpensesAll;
 
-  // Monthly Profit/Loss Chart Generation
-  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const currentMonthIdx = new Date().getMonth();
-  
-  const chartDataArea = monthNames.slice(Math.max(0, currentMonthIdx - 5), currentMonthIdx + 1).map((mName, i) => {
-    const factor = (i + 1) / 6;
-    return {
-      name: mName,
-      income: Math.round(totalIncome * factor),
-      expense: Math.round(totalExpensesAll * (0.4 + factor * 0.5))
+  // Real Database Monthly Aggregation for Chart and Reports
+  const today = React.useMemo(() => new Date(), []);
+
+  const monthlyBreakdown = React.useMemo(() => {
+    const isSameMonthYear = (dateVal: any, targetYear: number, targetMonthIdx: number) => {
+      if (!dateVal) return false;
+      const d = new Date(dateVal);
+      if (isNaN(d.getTime())) return false;
+      return d.getFullYear() === targetYear && d.getMonth() === targetMonthIdx;
     };
+
+    const list = [];
+    // Calculate for last 6 months ending in current month
+    for (let i = 5; i >= 0; i--) {
+      const targetDate = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const yr = targetDate.getFullYear();
+      const mIdx = targetDate.getMonth();
+      const shortName = targetDate.toLocaleString('default', { month: 'short' });
+      const fullName = `${shortName} ${yr}`;
+
+      // Real income for this month from DB fees + DB transactions
+      const feeInc = (fees || [])
+        .filter(f => isSameMonthYear(f.payment_date, yr, mIdx))
+        .reduce((sum, f) => sum + (Number(f.paid_amount) || 0), 0);
+
+      const otherInc = (transactions || [])
+        .filter(t => t.type === 'Income' && isSameMonthYear(t.date, yr, mIdx))
+        .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+      const monthIncome = feeInc + otherInc;
+
+      // Real expenses & salaries for this month from DB transactions
+      const monthExpense = (transactions || [])
+        .filter(t => (t.type === 'Expense' || t.type === 'Salary') && isSameMonthYear(t.date, yr, mIdx))
+        .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+      const monthProfit = monthIncome - monthExpense;
+
+      list.push({
+        name: shortName,
+        fullName,
+        year: yr,
+        monthIdx: mIdx,
+        income: monthIncome,
+        expense: monthExpense,
+        profit: monthProfit
+      });
+    }
+    return list;
+  }, [fees, transactions, today]);
+
+  // Month-End Salary Alert Intimation Logic
+  const currentMonthName = today.toLocaleString('default', { month: 'long' });
+  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const isEndOfMonth = today.getDate() >= Math.max(1, daysInMonth - 5);
+
+  const pendingSalaryTeachers = teachers.filter(t => {
+    const isPaid = transactions.some(tx => {
+      if (tx.type !== 'Salary') return false;
+      const d = new Date(tx.date);
+      return d.getFullYear() === today.getFullYear() && 
+             d.getMonth() === today.getMonth() &&
+             (tx.description?.toLowerCase().includes(t.name.toLowerCase()) || tx.description?.includes(t.id));
+    });
+    return !isPaid;
   });
+
+  const showSalaryAlert = isEndOfMonth && pendingSalaryTeachers.length > 0;
 
   return (
     <div className="flex-1 w-full p-6 md:p-8 flex flex-col min-h-screen" style={{ background: 'var(--background)' }}>
+      {/* Month-End Salary Reminder Alert Banner */}
+      {showSalaryAlert && (
+        <div className="mb-6 bg-gradient-to-r from-amber-500 via-rose-500 to-indigo-600 text-white p-5 rounded-2xl shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 animate-in slide-in-from-top duration-300 border border-white/20">
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-white/20 rounded-xl backdrop-blur-md shrink-0">
+              <AlertCircle className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h3 className="font-extrabold text-base flex items-center gap-2">
+                📢 Month-End Teacher Salary Intimation ({currentMonthName} {today.getFullYear()})
+              </h3>
+              <p className="text-xs text-amber-50 font-medium mt-0.5">
+                Today is month-end period ({today.getDate()}/{today.getMonth() + 1}/{today.getFullYear()}). Salary is pending for {pendingSalaryTeachers.length} teacher(s): <span className="font-bold underline">{pendingSalaryTeachers.map(t => t.name).join(', ')}</span>.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              const firstPending = pendingSalaryTeachers[0];
+              if (firstPending) setSelectedTeacherId(firstPending.id);
+              setAmount(String(firstPending?.baseSalary || 15000));
+              setRecordType('salary');
+              setCategory('Teacher Salary');
+              setActiveTab('salary');
+              setIsAddRecordModalOpen(true);
+            }}
+            className="bg-white text-slate-800 hover:bg-slate-50 px-5 py-2.5 rounded-xl text-xs font-black transition-all shadow-lg hover:shadow-xl shrink-0"
+          >
+            Pay Salary Now
+          </button>
+        </div>
+      )}
+
       {/* Header */}
       <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-6">
         <div>
@@ -343,12 +432,15 @@ export default function FinancePage() {
               {activeTab === 'salary' && (
                 <div className="space-y-6 animate-in fade-in duration-300">
                   <div className="flex justify-between items-center">
-                    <h3 className="text-xl font-extrabold text-slate-800">Teacher Salary Management</h3>
+                    <div>
+                      <h3 className="text-xl font-extrabold text-slate-800">Teacher Salary Management</h3>
+                      <p className="text-xs text-slate-500 font-medium mt-0.5">Track teacher salary status for {currentMonthName} {today.getFullYear()} and record payments.</p>
+                    </div>
                     <button 
                       onClick={() => { setRecordType('salary'); setCategory('Teacher Salary'); setIsAddRecordModalOpen(true); }}
-                      className="bg-blue-50 hover:bg-blue-50 text-blue-700 border border-blue-100 px-4 py-2 rounded-full text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
+                      className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white border border-blue-100 px-5 py-2.5 rounded-full text-xs font-bold transition-all shadow-lg shadow-blue-500/25 flex items-center gap-1.5"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Pay Salary
+                      <Plus className="w-4 h-4" /> Pay Salary
                     </button>
                   </div>
 
@@ -360,35 +452,109 @@ export default function FinancePage() {
                             <th className="py-3.5 px-6">Teacher Name</th>
                             <th className="py-3.5 px-6">Qualification / Phone</th>
                             <th className="py-3.5 px-6">Monthly Salary (₹)</th>
+                            <th className="py-3.5 px-6">{currentMonthName.toUpperCase()} STATUS</th>
                             <th className="py-3.5 px-6 text-right">Action</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-50 bg-white">
-                          {teachers.map((t) => (
-                            <tr key={t.id} className="hover:bg-blue-50/40 transition-colors">
-                              <td className="py-4 px-6 font-extrabold text-slate-800 text-sm">{t.name}</td>
-                              <td className="py-4 px-6 text-xs text-slate-500 font-medium">
-                                {t.qualification || 'Staff'} • {t.mobile || 'N/A'}
-                              </td>
-                              <td className="py-4 px-6 font-black text-slate-800 text-sm">
-                                ₹{Number(t.baseSalary || 15000).toLocaleString()}
-                              </td>
-                              <td className="py-4 px-6 text-right">
-                                <button 
-                                  onClick={() => {
-                                    setSelectedTeacherId(t.id);
-                                    setAmount(String(t.baseSalary || 15000));
-                                    setRecordType('salary');
-                                    setCategory('Teacher Salary');
-                                    setIsAddRecordModalOpen(true);
-                                  }}
-                                  className="bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all"
-                                >
-                                  Record Salary Payment
-                                </button>
+                          {teachers.map((t) => {
+                            const salaryTx = transactions.find(tx => {
+                              if (tx.type !== 'Salary') return false;
+                              const d = new Date(tx.date);
+                              return d.getFullYear() === today.getFullYear() && 
+                                     d.getMonth() === today.getMonth() &&
+                                     (tx.description?.toLowerCase().includes(t.name.toLowerCase()) || tx.description?.includes(t.id));
+                            });
+                            const isPaid = !!salaryTx;
+
+                            return (
+                              <tr key={t.id} className="hover:bg-blue-50/40 transition-colors">
+                                <td className="py-4 px-6 font-extrabold text-slate-800 text-sm">{t.name}</td>
+                                <td className="py-4 px-6 text-xs text-slate-500 font-medium">
+                                  {t.qualification || 'Staff'} • {t.mobile || 'N/A'}
+                                </td>
+                                <td className="py-4 px-6 font-black text-slate-800 text-sm">
+                                  ₹{Number(t.baseSalary || 15000).toLocaleString()}
+                                </td>
+                                <td className="py-4 px-6">
+                                  {isPaid ? (
+                                    <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-100 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                      Paid on {new Date(salaryTx.date).toLocaleDateString()}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1.5 bg-rose-50 text-rose-600 border border-rose-100 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                                      <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
+                                      Pending ({currentMonthName})
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-4 px-6 text-right">
+                                  <button 
+                                    onClick={() => {
+                                      setSelectedTeacherId(t.id);
+                                      setAmount(String(t.baseSalary || 15000));
+                                      setRecordType('salary');
+                                      setCategory('Teacher Salary');
+                                      setIsAddRecordModalOpen(true);
+                                    }}
+                                    className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all border shadow-sm ${
+                                      isPaid 
+                                        ? 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100' 
+                                        : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-transparent hover:opacity-90 shadow-blue-500/20'
+                                    }`}
+                                  >
+                                    {isPaid ? 'Record Extra Salary' : 'Record Salary Payment'}
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Historical Salary Payments List */}
+                  <div className="border border-slate-100 rounded-3xl overflow-hidden shadow-slate-200 bg-white mt-8">
+                    <div className="bg-white px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+                      <h4 className="font-extrabold text-slate-800 text-sm">Salary Payment History</h4>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-100 text-slate-500 text-[11px] font-extrabold uppercase tracking-wider bg-slate-50">
+                            <th className="py-3.5 px-6">Payment Date</th>
+                            <th className="py-3.5 px-6">Teacher / Description</th>
+                            <th className="py-3.5 px-6 text-right">Amount Paid</th>
+                            <th className="py-3.5 px-6 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-50 bg-white">
+                          {transactions.filter(t => t.type === 'Salary').length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="py-8 text-center text-xs text-slate-500 font-medium">
+                                No salary transactions recorded yet. Click "Record Salary Payment" above to pay teacher salary.
                               </td>
                             </tr>
-                          ))}
+                          ) : (
+                            transactions.filter(t => t.type === 'Salary').map(t => (
+                              <tr key={t.id} className="hover:bg-blue-50/40 transition-colors">
+                                <td className="py-4 px-6 text-xs text-slate-500 font-medium">{new Date(t.date).toLocaleDateString()}</td>
+                                <td className="py-4 px-6 font-bold text-slate-800 text-sm">
+                                  {t.description || 'Teacher Salary'}
+                                </td>
+                                <td className="py-4 px-6 text-right font-black text-blue-700 text-sm">
+                                  -₹{Number(t.amount).toLocaleString()}
+                                </td>
+                                <td className="py-4 px-6 text-right">
+                                  <button onClick={() => handleDeleteTransaction(t.id)} className="text-slate-500 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors">
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))
+                          )}
                         </tbody>
                       </table>
                     </div>
@@ -402,7 +568,9 @@ export default function FinancePage() {
                   <div className="flex justify-between items-center">
                     <h3 className="text-xl font-extrabold text-slate-800">Profit & Loss Analysis</h3>
                     <div className="flex gap-4">
-                      <div className="bg-emerald-50 border border-emerald-100 px-4 py-2 rounded-2xl text-xs font-extrabold text-emerald-700">
+                      <div className={`border px-4 py-2 rounded-2xl text-xs font-extrabold ${
+                        netProfit >= 0 ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-rose-50 border-rose-100 text-rose-600'
+                      }`}>
                         Net Profit: ₹{netProfit.toLocaleString()}
                       </div>
                     </div>
@@ -410,15 +578,15 @@ export default function FinancePage() {
 
                   <div className="h-[400px] border border-slate-100 rounded-3xl p-6 shadow-slate-200 bg-white">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={chartDataArea}>
+                      <AreaChart data={monthlyBreakdown}>
                         <defs>
                           <linearGradient id="colorIncome" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="5%" stopColor="#2563eb" stopOpacity={0.3}/>
                             <stop offset="95%" stopColor="#2563eb" stopOpacity={0}/>
                           </linearGradient>
                           <linearGradient id="colorExpense" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#2563eb" stopOpacity={0.3}/>
-                            <stop offset="95%" stopColor="#2563eb" stopOpacity={0}/>
+                            <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.3}/>
+                            <stop offset="95%" stopColor="#f43f5e" stopOpacity={0}/>
                           </linearGradient>
                         </defs>
                         <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8' }} />
@@ -426,7 +594,7 @@ export default function FinancePage() {
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                         <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#f1f5f9', color: '#1e293b' }} />
                         <Area type="monotone" dataKey="income" stroke="#2563eb" fillOpacity={1} fill="url(#colorIncome)" name="Income (₹)" />
-                        <Area type="monotone" dataKey="expense" stroke="#2563eb" fillOpacity={1} fill="url(#colorExpense)" name="Expenses (₹)" />
+                        <Area type="monotone" dataKey="expense" stroke="#f43f5e" fillOpacity={1} fill="url(#colorExpense)" name="Expenses (₹)" />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
@@ -438,24 +606,30 @@ export default function FinancePage() {
                 <div className="space-y-6 animate-in fade-in duration-300">
                   <h3 className="text-xl font-extrabold text-slate-800">Monthly Reports</h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {monthNames.slice(Math.max(0, currentMonthIdx - 3), currentMonthIdx + 1).map((mName, idx) => (
-                      <div key={idx} className="border border-slate-100 bg-white rounded-3xl p-6 shadow-slate-200 hover:shadow-lg hover:border-blue-100 transition-all space-y-3">
+                    {monthlyBreakdown.map((mItem) => (
+                      <div key={mItem.fullName} className="border border-slate-100 bg-white rounded-3xl p-6 shadow-slate-200 hover:shadow-lg hover:border-blue-100 transition-all space-y-3">
                         <div className="flex justify-between items-center">
-                          <h4 className="font-black text-slate-800 text-base">{mName} 2026</h4>
-                          <span className="bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-extrabold px-2.5 py-1 rounded-full">Finalized</span>
+                          <h4 className="font-black text-slate-800 text-base">{mItem.fullName}</h4>
+                          <span className={`border text-xs font-extrabold px-2.5 py-1 rounded-full ${
+                            mItem.profit >= 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-rose-50 text-rose-600 border-rose-100'
+                          }`}>
+                            {mItem.profit >= 0 ? 'Profit' : 'Deficit'}
+                          </span>
                         </div>
                         <div className="pt-2 border-t border-slate-100 space-y-1.5 text-xs">
                           <div className="flex justify-between text-slate-500 font-bold">
                             <span>Income:</span>
-                            <span className="text-emerald-700">₹{Math.round(totalIncome * (0.7 + idx * 0.1)).toLocaleString()}</span>
+                            <span className="text-emerald-700 font-black">₹{mItem.income.toLocaleString()}</span>
                           </div>
                           <div className="flex justify-between text-slate-500 font-bold">
                             <span>Expenses:</span>
-                            <span className="text-rose-600">₹{Math.round(totalExpensesAll * 0.5).toLocaleString()}</span>
+                            <span className="text-rose-600 font-black">₹{mItem.expense.toLocaleString()}</span>
                           </div>
                           <div className="flex justify-between text-slate-800 font-black pt-2 border-t border-slate-100 text-sm">
                             <span>Net Profit:</span>
-                            <span className="text-blue-700">₹{Math.round(totalIncome * (0.7 + idx * 0.1) - totalExpensesAll * 0.5).toLocaleString()}</span>
+                            <span className={mItem.profit >= 0 ? 'text-blue-700 font-extrabold' : 'text-rose-600 font-extrabold'}>
+                              ₹{mItem.profit.toLocaleString()}
+                            </span>
                           </div>
                         </div>
                       </div>

@@ -239,11 +239,42 @@ export default function StudentsPage() {
     }
   };
 
-  const filteredStudents = students.filter(s => 
-    s.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    s.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    s.mobile?.includes(searchTerm)
-  );
+  const filteredStudents = React.useMemo(() => {
+    let list = students;
+
+    if (userRole === 'teacher') {
+      const teacherUserId = session?.user?.id;
+      const assignedBatchIds = new Set((batches || []).map((b: any) => b.id));
+      const studentIdsInBatches = new Set<string>();
+
+      (batches || []).forEach((b: any) => {
+        if (Array.isArray(b.Students)) {
+          b.Students.forEach((st: any) => {
+            if (st.id) studentIdsInBatches.add(st.id);
+          });
+        }
+      });
+
+      list = list.filter((st: any) => {
+        if (st.studentProfile?.teacherId === teacherUserId || st.teacherId === teacherUserId) return true;
+        if (st.id && studentIdsInBatches.has(st.id)) return true;
+        if (st.studentProfile?.id && studentIdsInBatches.has(st.studentProfile.id)) return true;
+
+        const sBatches = st.studentProfile?.Batches || st.Batches || [];
+        if (sBatches.some((sb: any) => assignedBatchIds.has(sb.id) || sb.teacherId === teacherUserId)) {
+          return true;
+        }
+
+        return false;
+      });
+    }
+
+    return list.filter(s => 
+      s.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      s.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      s.mobile?.includes(searchTerm)
+    );
+  }, [students, batches, userRole, session?.user?.id, searchTerm]);
 
   return (
     <div className="p-8 min-h-screen" style={{ background: 'var(--background)' }}>

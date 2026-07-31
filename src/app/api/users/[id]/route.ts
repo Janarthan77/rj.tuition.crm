@@ -248,6 +248,21 @@ export async function PATCH(
       }
     }
 
+    const currentRole = role !== undefined ? role : (updatedUser.role || '');
+    if (currentRole === 'teacher' && (body.batchIds !== undefined || batchId !== undefined)) {
+      const targetBatchIds = Array.isArray(body.batchIds) ? body.batchIds : (batchId ? [batchId] : []);
+      await prisma.batch.updateMany({
+        where: { teacherId: id },
+        data: { teacherId: null }
+      });
+      if (targetBatchIds.length > 0) {
+        await prisma.batch.updateMany({
+          where: { id: { in: targetBatchIds } },
+          data: { teacherId: id }
+        });
+      }
+    }
+
     const fullUser = await prisma.user.findUnique({
       where: { id },
       include: {

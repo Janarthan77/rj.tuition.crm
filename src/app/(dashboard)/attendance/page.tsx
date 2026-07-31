@@ -279,6 +279,11 @@ export default function AttendancePage() {
 
   // Filter students by selectedBatchId and searchTerm
   const filteredStudents = students.filter(st => {
+    if (userRole === 'student') {
+      const studentUserId = session?.user?.id;
+      const isSelf = st.id === studentUserId || st.userId === studentUserId || st.studentProfile?.userId === studentUserId || st.studentProfile?.id === studentUserId;
+      if (!isSelf) return false;
+    }
     const studentName = st.name || st.studentProfile?.student_name || '';
     const matchesSearch = studentName.toLowerCase().includes(searchTerm.toLowerCase());
     
@@ -373,21 +378,23 @@ export default function AttendancePage() {
                 </div>
 
                 <div className="flex items-center gap-3 w-full md:w-auto justify-end">
-                  <button 
-                    type="button"
-                    onClick={handleMarkAllPresent}
-                    className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-50 text-slate-700 transition-colors bg-white shadow-sm"
-                  >
-                    Mark All Present
-                  </button>
                   {['admin', 'teacher', 'superadmin'].includes(userRole || '') && (
-                    <button 
-                      onClick={handleSaveAttendance}
-                      disabled={saving}
-                      className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white px-5 py-2 rounded-xl text-sm font-bold transition-colors shadow-md shadow-blue-500/25 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Save Attendance
-                    </button>
+                    <>
+                      <button 
+                        type="button"
+                        onClick={handleMarkAllPresent}
+                        className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-50 text-slate-700 transition-colors bg-white shadow-sm"
+                      >
+                        Mark All Present
+                      </button>
+                      <button 
+                        onClick={handleSaveAttendance}
+                        disabled={saving}
+                        className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white px-5 py-2 rounded-xl text-sm font-bold transition-colors shadow-md shadow-blue-500/25 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Save Attendance
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -413,6 +420,7 @@ export default function AttendancePage() {
                       const className = student.studentProfile?.class_name || student.Batches?.[0]?.name || 'Standard 10';
                       const currentStatus = markedStatus[sId] || 'present';
                       const existingRecord = attendanceRecords.find((r: any) => r.student_id === sId);
+                      const canEdit = ['admin', 'teacher', 'superadmin'].includes(userRole || '');
 
                       return (
                         <motion.tr 
@@ -439,31 +447,42 @@ export default function AttendancePage() {
                             </span>
                           </td>
                           <td className="py-4 px-6">
-                            <div className="flex items-center justify-center gap-2">
-                              {[
-                                { id: 'present', label: 'Present', icon: CheckCircle2 },
-                                { id: 'absent', label: 'Absent', icon: XCircle },
-                                { id: 'late', label: 'Late', icon: Clock }
-                              ].map((option) => (
-                                <button
-                                  key={option.id}
-                                  type="button"
-                                  onClick={() => handleStatusChange(sId, option.id)}
-                                  className={`p-2.5 rounded-xl border transition-all flex items-center gap-1.5 font-bold text-xs ${
-                                    currentStatus === option.id 
-                                      ? getStatusColor(option.id) 
-                                      : 'border-slate-200 text-slate-400 bg-white hover:bg-slate-50 hover:text-slate-600'
-                                  }`}
-                                  title={`Mark ${option.label}`}
-                                >
-                                  <option.icon className="w-4 h-4" />
-                                  <span className="capitalize">{option.label}</span>
-                                </button>
-                              ))}
-                            </div>
+                            {!canEdit ? (
+                              <div className="flex justify-center">
+                                <span className={`px-4 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 capitalize ${getStatusColor(currentStatus)}`}>
+                                  {currentStatus === 'present' && <CheckCircle2 className="w-4 h-4" />}
+                                  {currentStatus === 'absent' && <XCircle className="w-4 h-4" />}
+                                  {currentStatus === 'late' && <Clock className="w-4 h-4" />}
+                                  <span className="capitalize">{currentStatus}</span>
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center justify-center gap-2">
+                                {[
+                                  { id: 'present', label: 'Present', icon: CheckCircle2 },
+                                  { id: 'absent', label: 'Absent', icon: XCircle },
+                                  { id: 'late', label: 'Late', icon: Clock }
+                                ].map((option) => (
+                                  <button
+                                    key={option.id}
+                                    type="button"
+                                    onClick={() => handleStatusChange(sId, option.id)}
+                                    className={`p-2.5 rounded-xl border transition-all flex items-center gap-1.5 font-bold text-xs ${
+                                      currentStatus === option.id 
+                                        ? getStatusColor(option.id) 
+                                        : 'border-slate-200 text-slate-400 bg-white hover:bg-slate-50 hover:text-slate-600'
+                                    }`}
+                                    title={`Mark ${option.label}`}
+                                  >
+                                    <option.icon className="w-4 h-4" />
+                                    <span className="capitalize">{option.label}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </td>
                           <td className="py-4 px-6 text-right">
-                            {existingRecord ? (
+                            {canEdit && existingRecord ? (
                               <button 
                                 type="button"
                                 onClick={() => openEditModal(existingRecord)}
@@ -472,7 +491,9 @@ export default function AttendancePage() {
                                 <History className="w-3.5 h-3.5" /> Edit / Log
                               </button>
                             ) : (
-                              <span className="text-slate-400 text-xs font-medium italic">Pending save</span>
+                              <span className="text-slate-400 text-xs font-medium italic">
+                                {!canEdit ? 'Read-only' : 'Pending save'}
+                              </span>
                             )}
                           </td>
                         </motion.tr>

@@ -22,8 +22,62 @@ export async function GET(request: Request) {
       whereClause.role = roleParam;
     }
 
-    if (decoded.role === 'admin' || decoded.role === 'teacher' || decoded.role === 'parent' || decoded.role === 'student') {
+    if (decoded.role === 'admin' || decoded.role === 'student') {
       if (ownerId) {
+        whereClause.OR = [
+          { ownerId: ownerId },
+          { ownerId: null }
+        ];
+      }
+    } else if (decoded.role === 'parent') {
+      if (roleParam === 'student') {
+        const parent = await prisma.parent.findFirst({
+          where: {
+            OR: [
+              { userId: decoded.id as string },
+              { id: decoded.id as string },
+              { User: { id: decoded.id as string } }
+            ]
+          },
+          include: { students: { select: { id: true, userId: true } } }
+        });
+        const parentStudentUserIds = parent ? parent.students.map(s => s.userId).filter(Boolean) : [];
+        const parentStudentIds = parent ? parent.students.map(s => s.id) : [];
+
+        whereClause.AND = [
+          ownerId ? { OR: [{ ownerId: ownerId }, { ownerId: null }] } : {},
+          {
+            OR: [
+              { id: { in: parentStudentUserIds as string[] } },
+              { studentProfile: { id: { in: parentStudentIds } } }
+            ]
+          }
+        ];
+      } else if (ownerId) {
+        whereClause.OR = [
+          { ownerId: ownerId },
+          { ownerId: null }
+        ];
+      }
+    } else if (decoded.role === 'teacher') {
+      if (roleParam === 'student') {
+        const teacherBatches = await prisma.batch.findMany({
+          where: { teacherId: decoded.id as string },
+          select: { id: true }
+        });
+        const teacherBatchIds = teacherBatches.map(b => b.id);
+
+        whereClause.AND = [
+          ownerId ? { OR: [{ ownerId: ownerId }, { ownerId: null }] } : {},
+          {
+            OR: [
+              { studentProfile: { teacherId: decoded.id as string } },
+              { studentProfile: { Batches: { some: { OR: [{ teacherId: decoded.id as string }, { id: { in: teacherBatchIds } }] } } } },
+              { Batches: { some: { OR: [{ teacherId: decoded.id as string }, { id: { in: teacherBatchIds } }] } } }
+            ]
+          }
+        ];
+      } else if (ownerId) {
         whereClause.OR = [
           { ownerId: ownerId },
           { ownerId: null }
@@ -249,6 +303,14 @@ export async function POST(request: Request) {
         await prisma.student.updateMany({
           where: { id: { in: studentIds } },
           data: { parentId: parent.id }
+        });
+      }
+    } else if (role === 'teacher') {
+      const targetBatchIds = Array.isArray(body.batchIds) ? body.batchIds : (batchId ? [batchId] : []);
+      if (targetBatchIds.length > 0) {
+        await prisma.batch.updateMany({
+          where: { id: { in: targetBatchIds } },
+          data: { teacherId: newUser.id }
         });
       }
     }

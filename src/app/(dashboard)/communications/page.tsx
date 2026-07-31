@@ -1,336 +1,410 @@
 'use client';
-import { useState, useEffect } from 'react';
+
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { api } from '@/lib/api';
-import { MessageCircle, Mail, Megaphone, Send, Users, FileText, History, CheckCircle2, Loader2 } from 'lucide-react';
-
-const tabs = [
-  { id: 'whatsapp', label: 'WhatsApp Broadcast', icon: MessageCircle },
-  { id: 'email', label: 'Email Notifications', icon: Mail },
-  { id: 'announcements', label: 'Announcements', icon: Megaphone },
-];
+import { useEffect, useState } from 'react';
+import { 
+  MessageCircle, 
+  Mail, 
+  Megaphone, 
+  Clock, 
+  ShieldCheck, 
+  Zap, 
+  ArrowRight, 
+  Plus, 
+  Trash2, 
+  Filter, 
+  BellRing, 
+  Tag, 
+  Users, 
+  Loader2,
+  X,
+  CheckCircle2
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export default function CommunicationsPage() {
   const { data: session } = useSession();
   const router = useRouter();
   const userRole = session?.user?.role;
+  const isAdmin = ['admin', 'superadmin', 'teacher'].includes(userRole || '');
 
   useEffect(() => {
-    if (userRole && !['admin', 'superadmin'].includes(userRole)) {
-      if (userRole === 'parent') router.replace('/parent');
-      else if (userRole === 'student') router.replace('/student');
-      else router.replace('/');
+    if (userRole && !['admin', 'superadmin', 'teacher', 'student', 'parent'].includes(userRole)) {
+      router.replace('/');
     }
   }, [userRole, router]);
 
-  const [activeTab, setActiveTab] = useState('announcements');
-  const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [notices, setNotices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  // Announcement Form State
-  const [announcementTitle, setAnnouncementTitle] = useState('');
-  const [announcementDetails, setAnnouncementDetails] = useState('');
-  const [publishing, setPublishing] = useState(false);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  // Notice Form State
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [category, setCategory] = useState('General');
+  const [target, setTarget] = useState('All');
 
-  // Broadcast Form State
-  const [broadcastAudience, setBroadcastAudience] = useState('all_parents');
-  const [broadcastSubject, setBroadcastSubject] = useState('');
-  const [broadcastBody, setBroadcastBody] = useState('');
-  const [sendingBroadcast, setSendingBroadcast] = useState(false);
-
-  const fetchCommunications = async () => {
+  const fetchNotices = async () => {
     setLoading(true);
     try {
-      const res = await api.getAnnouncements().catch(() => ({ announcements: [] }));
-      setAnnouncements(res.announcements || res || []);
+      const res = await fetch('/api/notices');
+      const data = await res.json();
+      setNotices(data.notices || []);
     } catch (err) {
-      console.error(err);
+      console.error('Error loading notices:', err);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchCommunications();
+    fetchNotices();
   }, []);
 
-  const handlePublishAnnouncement = async (e: React.FormEvent) => {
+  const handleCreateNotice = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!announcementTitle.trim()) return alert('Please enter announcement title');
-
-    setPublishing(true);
+    if (!title || !content) return alert('Please enter notice title and content.');
+    setSubmitting(true);
     try {
-      await api.createAnnouncement({
-        title: announcementTitle,
-        details: announcementDetails
+      const res = await fetch('/api/notices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, content, category, target })
       });
-
-      setAnnouncementTitle('');
-      setAnnouncementDetails('');
-      setSuccessMsg('Notice published successfully!');
-      setTimeout(() => setSuccessMsg(null), 3000);
-      fetchCommunications();
-    } catch (err: any) {
-      alert(err.message || 'Failed to publish announcement');
+      if (res.ok) {
+        setTitle('');
+        setContent('');
+        setCategory('General');
+        setTarget('All');
+        setIsModalOpen(false);
+        fetchNotices();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Failed to publish notice.');
+      }
+    } catch (err) {
+      console.error('Error posting notice:', err);
     } finally {
-      setPublishing(false);
+      setSubmitting(false);
     }
   };
 
-  const handleSendBroadcast = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!broadcastBody.trim()) return alert('Please enter broadcast message body');
-
-    setSendingBroadcast(true);
+  const handleDeleteNotice = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this notice?')) return;
     try {
-      // Simulate / log broadcast trigger
-      await new Promise(r => setTimeout(r, 600));
-      setSuccessMsg('Broadcast sent successfully!');
-      setTimeout(() => setSuccessMsg(null), 3000);
-      setBroadcastSubject('');
-      setBroadcastBody('');
-    } catch (err: any) {
-      alert(err.message || 'Failed to send broadcast');
-    } finally {
-      setSendingBroadcast(false);
+      const res = await fetch(`/api/notices?id=${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setNotices(prev => prev.filter(n => n.id !== id));
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Failed to delete notice.');
+      }
+    } catch (err) {
+      console.error('Error deleting notice:', err);
     }
   };
+
+  const filteredNotices = notices.filter(n => {
+    if (selectedCategory !== 'All' && n.category !== selectedCategory) return false;
+    return true;
+  });
+
+  const previewFeatures = [
+    {
+      icon: MessageCircle,
+      title: 'WhatsApp Broadcast Engine',
+      desc: 'Broadcast class schedules, exam alerts, and holiday notifications directly to parent and student WhatsApp numbers with delivery status.',
+      gradient: 'from-emerald-500 via-teal-500 to-emerald-700',
+      tag: 'WhatsApp API Integration',
+      status: 'Coming Soon'
+    },
+    {
+      icon: Mail,
+      title: 'Automated Email Engine',
+      desc: 'Send rich HTML newsletters, monthly academic progress reports, and fee payment receipts automatically with 1-click bulk delivery.',
+      gradient: 'from-blue-600 via-indigo-600 to-purple-600',
+      tag: 'SMTP & Cloud Mailer',
+      status: 'Coming Soon'
+    }
+  ];
 
   return (
-    <div className="min-h-screen flex-1 w-full p-6 md:p-8 flex flex-col" style={{ background: "var(--background)" }}>
-      <div className="mb-6 border-b border-slate-100 pb-6 flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Communications</h1>
-          <p className="text-slate-500 mt-2">Send updates, broadcasts, and announcements to your center.</p>
+    <div className="min-h-screen w-full p-6 md:p-8 flex flex-col space-y-8" style={{ background: "var(--background)" }}>
+      {/* Top Hero Container */}
+      <div className="w-full rounded-3xl bg-slate-900 text-white p-8 md:p-12 shadow-2xl relative overflow-hidden border border-slate-800 space-y-6">
+        <div className="absolute top-0 right-0 -mr-24 -mt-24 w-[400px] h-[400px] bg-blue-600/20 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="absolute bottom-0 left-0 -ml-24 -mb-24 w-[400px] h-[400px] bg-indigo-600/20 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-800/80 pb-6">
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-blue-500/20 rounded-2xl border border-blue-400/30 backdrop-blur-md">
+              <Megaphone className="w-6 h-6 text-blue-400 animate-pulse" />
+            </div>
+            <div>
+              <span className="text-blue-400 font-extrabold text-xs uppercase tracking-widest block">System Communications</span>
+              <span className="text-white font-extrabold text-sm">Center Notice Board & Announcements</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-2 bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-extrabold px-4 py-2 rounded-full uppercase tracking-wider">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Digital Notice Board Active
+            </span>
+            {isAdmin && (
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white px-5 py-2.5 rounded-full text-xs font-extrabold shadow-lg shadow-blue-500/25 transition-all"
+              >
+                <Plus className="w-4 h-4" /> Post New Announcement
+              </button>
+            )}
+          </div>
         </div>
-        {successMsg && (
-          <div className="bg-emerald-50 text-emerald-700 border border-emerald-100 px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 animate-in fade-in">
-            <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-            {successMsg}
+
+        <div className="relative z-10 space-y-4 max-w-3xl">
+          <h1 className="text-3xl md:text-5xl font-black tracking-tight text-white" style={{ color: '#ffffff' }}>
+            Center Digital Notice Board
+          </h1>
+          <p className="text-slate-300 text-sm md:text-base font-medium leading-relaxed">
+            Real-time digital announcement feed for parents and students. Stay updated on center holidays, exam time tables, fee reminders, and general notices.
+          </p>
+        </div>
+      </div>
+
+      {/* Notice Board Feed Section */}
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <h2 className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
+            <BellRing className="w-5 h-5 text-blue-600" /> Active Announcements ({filteredNotices.length})
+          </h2>
+
+          {/* Filter Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {['All', 'General', 'Urgent', 'Exams', 'Holidays'].map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all border ${
+                  selectedCategory === cat
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-md'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Notices Grid */}
+        {loading ? (
+          <div className="flex justify-center items-center py-16 text-slate-400 font-medium">
+            <Loader2 className="w-6 h-6 animate-spin mr-2 text-blue-600" /> Loading notice board...
+          </div>
+        ) : filteredNotices.length === 0 ? (
+          <div className="bg-white border border-slate-100 rounded-3xl p-12 text-center space-y-3 shadow-sm">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto font-black">
+              <Megaphone className="w-6 h-6" />
+            </div>
+            <h3 className="font-extrabold text-slate-800 text-base">No announcements posted yet</h3>
+            <p className="text-slate-500 text-xs max-w-md mx-auto">
+              No notices match your filter. Admin and teachers can click "Post New Announcement" to publish updates for parents and students.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {filteredNotices.map((notice) => {
+              const categoryColors: { [key: string]: string } = {
+                Urgent: 'bg-rose-50 text-rose-600 border-rose-200',
+                Exams: 'bg-purple-50 text-purple-600 border-purple-200',
+                Holidays: 'bg-emerald-50 text-emerald-600 border-emerald-200',
+                General: 'bg-blue-50 text-blue-600 border-blue-200'
+              };
+
+              return (
+                <div 
+                  key={notice.id} 
+                  className="bg-white border border-slate-100 rounded-3xl p-6 shadow-slate-200 hover:shadow-xl transition-all flex flex-col justify-between space-y-4 relative group"
+                >
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[10px] font-black px-3 py-1 rounded-full border uppercase tracking-wider ${categoryColors[notice.category] || categoryColors.General}`}>
+                          {notice.category}
+                        </span>
+                        <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full flex items-center gap-1">
+                          <Users className="w-3 h-3" /> Target: {notice.target}
+                        </span>
+                      </div>
+                      {isAdmin && (
+                        <button
+                          onClick={() => handleDeleteNotice(notice.id)}
+                          className="text-slate-400 hover:text-rose-600 p-1.5 rounded-full hover:bg-rose-50 transition-colors"
+                          title="Delete Notice"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    <h3 className="font-extrabold text-slate-800 text-lg leading-snug">{notice.title}</h3>
+                    <p className="text-slate-600 text-xs font-medium leading-relaxed whitespace-pre-wrap">{notice.content}</p>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 flex justify-between items-center text-[11px] text-slate-400 font-medium">
+                    <span>Posted by <strong className="text-slate-700">{notice.author || 'Admin'}</strong></span>
+                    <span>{new Date(notice.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
 
-      <div className="flex flex-col xl:flex-row gap-8 flex-1">
-        {/* Sidebar Tabs */}
-        <div className="w-full xl:w-64 shrink-0">
-          <nav className="flex flex-row xl:flex-col space-x-2 xl:space-x-0 xl:space-y-1 overflow-x-auto pb-2 xl:pb-0">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-xl transition-all whitespace-nowrap border ${
-                  activeTab === tab.id
-                    ? 'bg-blue-50 text-blue-700 border-blue-100 shadow-sm'
-                    : 'border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800'
-                }`}
-              >
-                <tab.icon className={`w-5 h-5 ${activeTab === tab.id ? 'text-blue-700' : 'text-slate-500'}`} />
-                {tab.label}
-              </button>
-            ))}
-          </nav>
-        </div>
-
-        {/* Content Area */}
-        <div className="flex-1 min-h-[500px]">
-          {activeTab === 'whatsapp' && (
-            <div className="animate-in fade-in duration-300">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                  <MessageCircle className="w-5 h-5" />
+      {/* Upcoming Modules (Coming Soon) */}
+      <div className="pt-6 space-y-4">
+        <h2 className="text-lg font-extrabold text-slate-800">Additional Messaging Channels (Coming Soon)</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {previewFeatures.map((feat, i) => (
+            <div 
+              key={i} 
+              className="bg-slate-900 text-white border border-slate-800 rounded-3xl p-6 flex flex-col justify-between space-y-4 shadow-xl"
+            >
+              <div>
+                <div className="flex justify-between items-center mb-4">
+                  <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${feat.gradient} text-white flex items-center justify-center shadow-lg`}>
+                    <feat.icon className="w-6 h-6" />
+                  </div>
+                  <span className="bg-white/10 text-slate-300 border border-white/10 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">
+                    {feat.status}
+                  </span>
                 </div>
-                <div>
-                  <h3 className="text-xl font-bold text-slate-800">New WhatsApp Broadcast</h3>
-                  <p className="text-sm text-slate-500">Send an instant message to selected groups.</p>
-                </div>
+                <h3 className="font-extrabold text-white text-lg mb-2" style={{ color: '#ffffff' }}>{feat.title}</h3>
+                <p className="text-slate-300 text-xs font-medium leading-relaxed">{feat.desc}</p>
               </div>
-              
-              <form onSubmit={handleSendBroadcast} className="bg-white border border-slate-100 rounded-2xl p-6 md:p-8 space-y-6 shadow-slate-200">
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-600 flex items-center gap-2">
-                    <Users className="w-4 h-4 text-slate-500" /> Select Audience
-                  </label>
-                  <select 
-                    value={broadcastAudience}
-                    onChange={(e) => setBroadcastAudience(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/50 transition-all text-slate-800 bg-white"
-                  >
-                    <option value="all_parents">All Parents</option>
-                    <option value="all_students">All Students</option>
-                    <option value="all_teachers">All Teachers</option>
-                  </select>
-                </div>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-600">Message Body</label>
-                  <textarea 
-                    rows={6}
-                    required
-                    value={broadcastBody}
-                    onChange={(e) => setBroadcastBody(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/50 transition-all text-slate-800 bg-white placeholder:text-slate-500 resize-none"
-                    placeholder="Type your WhatsApp message here..."
-                  ></textarea>
-                </div>
-
-                <div className="pt-4 flex justify-end">
-                  <button 
-                    type="submit"
-                    disabled={sendingBroadcast}
-                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white rounded-xl font-medium transition-all shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:opacity-90 disabled:opacity-50"
-                  >
-                    {sendingBroadcast ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Send Broadcast
-                  </button>
-                </div>
-                
-                <div className="mt-4 p-4 bg-amber-50 border border-amber-500/20 text-amber-700 rounded-xl text-sm flex items-start gap-2">
-                  <Megaphone className="w-5 h-5 shrink-0" />
-                  <p>WhatsApp broadcasts are sent via the connected business API. Standard messaging rates apply depending on your provider.</p>
-                </div>
-              </form>
+              <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-bold text-blue-400">
+                <span className="text-[11px] text-slate-400 font-mono">{feat.tag}</span>
+                <span className="flex items-center gap-1">
+                  In Active R&D <Clock className="w-3.5 h-3.5" />
+                </span>
+              </div>
             </div>
-          )}
+          ))}
+        </div>
+      </div>
 
-          {activeTab === 'email' && (
-            <div className="animate-in fade-in duration-300">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center shrink-0">
-                  <Mail className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-slate-800">Compose Email</h3>
-                  <p className="text-sm text-slate-500">Send detailed newsletters and reports via email.</p>
-                </div>
+      {/* Post Notice Modal */}
+      <AnimatePresence>
+        {isModalOpen && (
+          <>
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40"
+              onClick={() => setIsModalOpen(false)}
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-3xl z-50 shadow-2xl border border-slate-100 overflow-hidden"
+            >
+              <div className="flex justify-between items-center p-6 bg-slate-50 border-b border-slate-100">
+                <h2 className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
+                  <Megaphone className="w-5 h-5 text-blue-600" /> Post New Announcement
+                </h2>
+                <button 
+                  onClick={() => setIsModalOpen(false)}
+                  className="p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-full transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              
-              <form onSubmit={handleSendBroadcast} className="bg-white border border-slate-100 rounded-2xl p-6 md:p-8 space-y-6 shadow-slate-200">
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-600">To</label>
-                  <select 
-                    value={broadcastAudience}
-                    onChange={(e) => setBroadcastAudience(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/50 transition-all text-slate-800 bg-white"
-                  >
-                    <option value="all_parents">All Parents</option>
-                    <option value="all_students">All Students</option>
-                  </select>
-                </div>
-                
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-600">Subject</label>
-                  <input 
+
+              <form onSubmit={handleCreateNotice} className="p-6 space-y-4">
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1">Notice Title</label>
+                  <input
                     type="text"
                     required
-                    value={broadcastSubject}
-                    onChange={(e) => setBroadcastSubject(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/50 transition-all text-slate-800 bg-white placeholder:text-slate-500"
-                    placeholder="Email subject line..."
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g. Independence Day Holiday Announcement"
+                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-slate-800 text-sm font-bold bg-slate-50 focus:bg-white transition-all"
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-600">Message Body</label>
-                  <textarea 
-                    rows={8}
-                    required
-                    value={broadcastBody}
-                    onChange={(e) => setBroadcastBody(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/50 transition-all text-slate-800 bg-white placeholder:text-slate-500 resize-none"
-                    placeholder="Type your email content here..."
-                  ></textarea>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1">Category</label>
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      className="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-slate-800 text-xs font-bold bg-slate-50 focus:bg-white transition-all"
+                    >
+                      <option value="General">📢 General</option>
+                      <option value="Urgent">⚡ Urgent</option>
+                      <option value="Exams">📚 Exams</option>
+                      <option value="Holidays">🌴 Holidays</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1">Target Audience</label>
+                    <select
+                      value={target}
+                      onChange={(e) => setTarget(e.target.value)}
+                      className="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-slate-800 text-xs font-bold bg-slate-50 focus:bg-white transition-all"
+                    >
+                      <option value="All">All (Everyone - Students, Parents & Teachers)</option>
+                      <option value="Teachers">Teachers Only</option>
+                      <option value="Students & Parents">Students & Parents</option>
+                      <option value="Students">Students Only</option>
+                      <option value="Parents">Parents Only</option>
+                    </select>
+                  </div>
                 </div>
 
-                <div className="pt-4 flex justify-end">
-                  <button 
-                    type="submit"
-                    disabled={sendingBroadcast}
-                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-medium transition-all shadow-lg shadow-blue-500/25 hover:shadow-indigo-500/50 hover:opacity-90 disabled:opacity-50"
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1">Notice Description</label>
+                  <textarea
+                    required
+                    rows={4}
+                    value={content}
+                    onChange={(e) => setContent(e.target.value)}
+                    placeholder="Write detailed announcement message here..."
+                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-slate-800 text-xs font-medium bg-slate-50 focus:bg-white transition-all resize-none"
+                  />
+                </div>
+
+                <div className="pt-2 flex justify-end gap-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-5 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 text-xs transition-all"
                   >
-                    {sendingBroadcast ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Send Email
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white px-6 py-2.5 rounded-xl font-extrabold text-xs shadow-lg shadow-blue-500/25 transition-all flex items-center gap-2"
+                  >
+                    {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Publish Announcement
                   </button>
                 </div>
               </form>
-            </div>
-          )}
-
-          {activeTab === 'announcements' && (
-            <div className="animate-in fade-in duration-300">
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-                    <Megaphone className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-slate-800">Notice Board</h3>
-                    <p className="text-sm text-slate-500">Post announcements to student and parent dashboards.</p>
-                  </div>
-                </div>
-              </div>
-              
-              <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-                <form onSubmit={handlePublishAnnouncement} className="lg:col-span-3 bg-white border border-slate-100 rounded-2xl p-6 space-y-6 shadow-slate-200 h-fit">
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-slate-600">Announcement Title</label>
-                    <input 
-                      type="text"
-                      required
-                      value={announcementTitle}
-                      onChange={(e) => setAnnouncementTitle(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/50 transition-all text-slate-800 bg-white placeholder:text-slate-500"
-                      placeholder="e.g. Center closed tomorrow due to heavy rain"
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-slate-600">Details</label>
-                    <textarea 
-                      rows={4}
-                      value={announcementDetails}
-                      onChange={(e) => setAnnouncementDetails(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/50 transition-all text-slate-800 bg-white placeholder:text-slate-500 resize-none"
-                      placeholder="Provide additional details..."
-                    ></textarea>
-                  </div>
-
-                  <div className="pt-2 flex justify-end">
-                    <button 
-                      type="submit"
-                      disabled={publishing}
-                      className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-medium transition-all shadow-lg shadow-blue-500/25 hover:shadow-indigo-500/50 hover:opacity-90 disabled:opacity-50"
-                    >
-                      {publishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Megaphone className="w-4 h-4" />} Publish Notice
-                    </button>
-                  </div>
-                </form>
-
-                <div className="lg:col-span-2 space-y-4">
-                  <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                    <History className="w-4 h-4" /> Recent Announcements
-                  </h4>
-                  <div className="space-y-3">
-                    {loading ? (
-                      <p className="text-xs text-slate-500">Loading notices...</p>
-                    ) : announcements.length === 0 ? (
-                      <p className="text-xs text-slate-500">No announcements yet.</p>
-                    ) : announcements.map((a: any, i: number) => (
-                      <div key={a.id || i} className="p-4 rounded-xl border border-slate-100 bg-white hover:bg-blue-50/40 hover:shadow-sm hover:border-blue-100 transition-all cursor-pointer">
-                        <div className="flex justify-between items-start mb-2">
-                          <h5 className="font-semibold text-slate-800 text-sm">{a.title}</h5>
-                          <span className="text-xs text-slate-500">{a.created_at || a.createdAt ? new Date(a.created_at || a.createdAt).toLocaleDateString() : ''}</span>
-                        </div>
-                        <p className="text-xs text-slate-500 line-clamp-2">{a.details || a.message}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -254,3 +254,13 @@ model HomeworkSubmission {
   Assignment   HomeworkAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   Student      Student            @relation(fields: [studentId], references: [id])
 }
+
+model Notice {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  category  String   @default("General")
+  target    String   @default("All")
+  author    String?  @default("Admin")
+  createdAt DateTime @default(now())
+}

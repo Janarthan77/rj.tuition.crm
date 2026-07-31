@@ -19,12 +19,28 @@ export async function GET(request: Request) {
     const where: any = {};
 
     if (role === 'student') {
-      const student = await prisma.student.findFirst({ where: { userId: decoded.id as string } });
+      const student = await prisma.student.findFirst({
+        where: {
+          OR: [
+            { userId: decoded.id as string },
+            { id: decoded.id as string }
+          ]
+        }
+      });
       if (!student) return NextResponse.json({ fees: [] });
       where.student_id = student.id;
     } else if (role === 'parent') {
-      const parent = await prisma.parent.findFirst({ where: { userId: decoded.id as string }, include: { students: { select: { id: true } } } });
-      if (!parent) return NextResponse.json({ fees: [] });
+      const parent = await prisma.parent.findFirst({
+        where: {
+          OR: [
+            { userId: decoded.id as string },
+            { id: decoded.id as string },
+            { User: { id: decoded.id as string } }
+          ]
+        },
+        include: { students: { select: { id: true } } }
+      });
+      if (!parent || !parent.students.length) return NextResponse.json({ fees: [] });
       where.student_id = { in: parent.students.map((s: any) => s.id) };
     } else if (role === 'teacher') {
       const batches = await prisma.batch.findMany({ where: { teacherId: decoded.id as string }, include: { Students: { select: { id: true } } } });
@@ -65,6 +81,28 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
+
+    // Support bulk invoice creation
+    if (body.bulk && Array.isArray(body.invoices)) {
+      const createdFees = [];
+      for (const inv of body.invoices) {
+        if (!inv.student_id || inv.amount === undefined) continue;
+        const due = inv.due_amount !== undefined ? Number(inv.due_amount) : Math.max(0, Number(inv.amount) - Number(inv.paid_amount || 0));
+        const paymentDateStr = inv.payment_date || new Date().toISOString().split('T')[0];
+        const newFee = await prisma.fee.create({
+          data: {
+            student_id: inv.student_id,
+            amount: Number(inv.amount),
+            paid_amount: Number(inv.paid_amount || 0),
+            due_amount: due,
+            payment_date: paymentDateStr
+          }
+        });
+        createdFees.push(newFee);
+      }
+      return NextResponse.json({ success: true, count: createdFees.length, fees: createdFees }, { status: 201 });
+    }
+
     const { student_id, amount, paid_amount, due_amount, payment_date } = body;
 
     if (!student_id || amount === undefined || paid_amount === undefined) {

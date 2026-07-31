@@ -97,7 +97,7 @@ export default function HomeworkPage() {
       ];
 
       setHomeworks(Array.isArray(loadedHomeworks) ? loadedHomeworks : []);
-      setBatches(dbBatches.length > 0 ? dbBatches : fallbackBatches);
+      setBatches(dbBatches);
       setSubjects(dbSubjects.length > 0 ? dbSubjects : fallbackSubjects);
       setStudents(dbStudents);
 
@@ -648,23 +648,27 @@ export default function HomeworkPage() {
                                   </span>
                                 </td>
                                 <td className="py-3.5 px-4 text-right">
-                                  <button
-                                    onClick={() => handleToggleStudentCompletion(sId, currentStatus)}
-                                    disabled={isToggling}
-                                    className={`whitespace-nowrap px-4 py-2 rounded-xl text-xs font-extrabold transition-all border shadow-sm flex items-center gap-1.5 ml-auto disabled:opacity-50 ${
-                                      isCompleted 
-                                        ? 'bg-white hover:bg-slate-50 text-slate-600 border-slate-200' 
-                                        : 'bg-emerald-50 hover:bg-emerald-400/30 text-emerald-700 border-emerald-100'
-                                    }`}
-                                  >
-                                    {isToggling ? (
-                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                    ) : isCompleted ? (
-                                      <>Mark Pending</>
-                                    ) : (
-                                      <><CheckCircle2 className="w-3.5 h-3.5" /> Mark Completed</>
-                                    )}
-                                  </button>
+                                  {userRole !== 'parent' ? (
+                                    <button
+                                      onClick={() => handleToggleStudentCompletion(sId, currentStatus)}
+                                      disabled={isToggling}
+                                      className={`whitespace-nowrap px-4 py-2 rounded-xl text-xs font-extrabold transition-all border shadow-sm flex items-center gap-1.5 ml-auto disabled:opacity-50 ${
+                                        isCompleted 
+                                          ? 'bg-white hover:bg-slate-50 text-slate-600 border-slate-200' 
+                                          : 'bg-emerald-50 hover:bg-emerald-400/30 text-emerald-700 border-emerald-100'
+                                      }`}
+                                    >
+                                      {isToggling ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                      ) : isCompleted ? (
+                                        <>Mark Pending</>
+                                      ) : (
+                                        <><CheckCircle2 className="w-3.5 h-3.5" /> Mark Completed</>
+                                      )}
+                                    </button>
+                                  ) : (
+                                    <span className="text-slate-400 text-xs font-medium italic">Read-only</span>
+                                  )}
                                 </td>
                               </tr>
                             );

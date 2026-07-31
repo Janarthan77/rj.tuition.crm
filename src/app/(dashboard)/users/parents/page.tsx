@@ -33,7 +33,7 @@ export default function ParentManagementPage() {
   const userRole = session?.user?.role;
 
   useEffect(() => {
-    if (userRole && !['admin', 'superadmin'].includes(userRole)) {
+    if (userRole && !['admin', 'superadmin', 'teacher'].includes(userRole)) {
       if (userRole === 'parent') router.replace('/parent');
       else if (userRole === 'student') router.replace('/student');
       else router.replace('/');
@@ -48,6 +48,7 @@ export default function ParentManagementPage() {
   
   const [parents, setParents] = useState<any[]>([]);
   const [allStudents, setAllStudents] = useState<any[]>([]);
+  const [batches, setBatches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Profile State
@@ -74,14 +75,16 @@ export default function ParentManagementPage() {
   const fetchInitialData = async () => {
     try {
       setLoading(true);
-      const [parentRes, studentRes] = await Promise.all([
+      const [parentRes, studentRes, batchRes] = await Promise.all([
         api.getParents(),
-        api.getStudents().catch(() => ({ users: [] }))
+        api.getStudents().catch(() => ({ users: [] })),
+        api.getBatches().catch(() => ({ batches: [] }))
       ]);
       const parentUsers = (parentRes.users || []).filter((u: any) => u.role === 'parent');
       const studentUsers = (studentRes.users || []).filter((u: any) => u.role === 'student');
       setParents(parentUsers);
       setAllStudents(studentUsers);
+      setBatches(batchRes.batches || []);
     } catch (err) {
       console.error("Failed to fetch data", err);
     } finally {
@@ -194,11 +197,58 @@ export default function ParentManagementPage() {
     return 'bg-emerald-50 text-emerald-600 border-emerald-200';
   };
 
-  const filteredParents = parents.filter(p => 
-    p.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.mobile?.includes(searchTerm)
-  );
+  const filteredParents = React.useMemo(() => {
+    let list = parents;
+
+    if (userRole === 'teacher') {
+      const teacherUserId = session?.user?.id;
+      const assignedBatchIds = new Set((batches || []).map((b: any) => b.id));
+      const studentIdsInBatches = new Set<string>();
+
+      (batches || []).forEach((b: any) => {
+        if (Array.isArray(b.Students)) {
+          b.Students.forEach((st: any) => {
+            if (st.id) studentIdsInBatches.add(st.id);
+          });
+        }
+      });
+
+      const assignedStudents = allStudents.filter((st: any) => {
+        if (st.studentProfile?.teacherId === teacherUserId || st.teacherId === teacherUserId) return true;
+        if (st.id && studentIdsInBatches.has(st.id)) return true;
+        if (st.studentProfile?.id && studentIdsInBatches.has(st.studentProfile.id)) return true;
+        const sBatches = st.studentProfile?.Batches || st.Batches || [];
+        if (sBatches.some((sb: any) => assignedBatchIds.has(sb.id) || sb.teacherId === teacherUserId)) {
+          return true;
+        }
+        return false;
+      });
+
+      const assignedStudentIdentifiers = new Set<string>();
+      assignedStudents.forEach((st: any) => {
+        if (st.id) assignedStudentIdentifiers.add(st.id);
+        if (st.studentProfile?.id) assignedStudentIdentifiers.add(st.studentProfile.id);
+        const pId = st.studentProfile?.parentId || st.parentId;
+        if (pId) assignedStudentIdentifiers.add(pId);
+      });
+
+      list = list.filter((p: any) => {
+        const parentStudents = p.parentProfile?.students || p.students || [];
+        if (parentStudents.some((ps: any) => assignedStudentIdentifiers.has(ps.id) || assignedStudentIdentifiers.has(ps.userId))) {
+          return true;
+        }
+        if (p.id && assignedStudentIdentifiers.has(p.id)) return true;
+        if (p.parentProfile?.id && assignedStudentIdentifiers.has(p.parentProfile.id)) return true;
+        return false;
+      });
+    }
+
+    return list.filter(p => 
+      p.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      p.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      p.mobile?.includes(searchTerm)
+    );
+  }, [parents, allStudents, batches, userRole, session?.user?.id, searchTerm]);
 
   const getLinkedStudentObjects = () => {
     return allStudents.filter(s => {

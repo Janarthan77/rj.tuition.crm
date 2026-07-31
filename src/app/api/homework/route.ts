@@ -15,8 +15,17 @@ export async function GET(request: Request) {
       if (!student) return NextResponse.json({ assignments: [] });
       where.batchId = { in: student.Batches.map(b => b.id) };
     } else if (role === 'parent') {
-      const parent = await prisma.parent.findFirst({ where: { userId: decoded.id as string }, include: { students: { include: { Batches: { select: { id: true } } } } } });
-      if (!parent) return NextResponse.json({ assignments: [] });
+      const parent = await prisma.parent.findFirst({
+        where: {
+          OR: [
+            { userId: decoded.id as string },
+            { id: decoded.id as string },
+            { User: { id: decoded.id as string } }
+          ]
+        },
+        include: { students: { include: { Batches: { select: { id: true } } } } }
+      });
+      if (!parent || !parent.students.length) return NextResponse.json({ assignments: [] });
       const batchIds = parent.students.flatMap(s => s.Batches.map(b => b.id));
       where.batchId = { in: batchIds };
     } else if (role === 'teacher') {

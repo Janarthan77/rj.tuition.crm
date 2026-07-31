@@ -34,7 +34,19 @@ export async function GET(request: Request) {
       if (!student) return NextResponse.json({ batches: [] });
       where.id = { in: student.Batches.map((b: any) => b.id) };
     } else if (role === 'parent') {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      const parent = await prisma.parent.findFirst({
+        where: {
+          OR: [
+            { userId: decoded.id as string },
+            { id: decoded.id as string },
+            { User: { id: decoded.id as string } }
+          ]
+        },
+        include: { students: { include: { Batches: { select: { id: true } } } } }
+      });
+      if (!parent) return NextResponse.json({ batches: [] });
+      const batchIds = parent.students.flatMap((s: any) => s.Batches.map((b: any) => b.id));
+      where.id = { in: batchIds };
     } else if (role === 'superadmin') {
       const { searchParams } = new URL(request.url);
       const queryOwnerId = searchParams.get('ownerId');

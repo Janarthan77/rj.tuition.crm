@@ -170,7 +170,8 @@ export default function TeacherManagementPage() {
         baseSalary: parseFloat(baseSalaryInput) || 25000,
         allowance: parseFloat(allowanceInput) || 2000,
         paymentMode: paymentMode,
-        performanceNotes: performanceNotesInput
+        performanceNotes: performanceNotesInput,
+        batchIds: selectedBatchIds,
       };
 
       if (modalMode === 'add') {
@@ -563,18 +564,18 @@ export default function TeacherManagementPage() {
                     {/* SALARY TAB */}
                     {activeTab === 'salary' && (
                       <motion.div key="salary" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="space-y-6">
-                        <div className="bg-gradient-to-br from-slate-800 to-slate-900 p-6 rounded-3xl text-white shadow-lg relative overflow-hidden">
-                          <p className="text-slate-400 font-medium mb-1">Monthly Base Salary</p>
-                          <h2 className="text-4xl font-black mb-6">₹{(parseFloat(baseSalaryInput) || 25000).toLocaleString('en-IN')}.00</h2>
+                        <div className="bg-slate-900 p-6 rounded-3xl text-white shadow-xl border border-slate-800 relative overflow-hidden">
+                          <p className="text-slate-300 font-bold text-xs uppercase tracking-wider mb-1">Monthly Base Salary</p>
+                          <h2 className="text-4xl font-black mb-6 tracking-tight text-white" style={{ color: '#ffffff' }}>₹{(parseFloat(baseSalaryInput) || 25000).toLocaleString('en-IN')}.00</h2>
                           
-                          <div className="grid grid-cols-2 gap-4 border-t border-slate-700 pt-4">
+                          <div className="grid grid-cols-2 gap-4 border-t border-slate-800 pt-4">
                             <div>
-                              <p className="text-slate-400 text-sm">Base Salary</p>
-                              <p className="font-bold text-lg">₹{(parseFloat(baseSalaryInput) || 25000).toLocaleString('en-IN')}</p>
+                              <p className="text-slate-400 text-xs font-bold uppercase tracking-wider">Base Salary</p>
+                              <p className="font-extrabold text-lg text-white">₹{(parseFloat(baseSalaryInput) || 25000).toLocaleString('en-IN')}</p>
                             </div>
                             <div>
-                              <p className="text-slate-400 text-sm">Allowances</p>
-                              <p className="font-bold text-lg text-emerald-400">+₹{(parseFloat(allowanceInput) || 2000).toLocaleString('en-IN')}</p>
+                              <p className="text-slate-400 text-xs font-bold uppercase tracking-wider">Allowances</p>
+                              <p className="font-extrabold text-lg text-emerald-400">+₹{(parseFloat(allowanceInput) || 2000).toLocaleString('en-IN')}</p>
                             </div>
                           </div>
                         </div>

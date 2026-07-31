@@ -3,7 +3,8 @@
 import { useSession } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, BookOpen, Wallet, ClipboardCheck, TrendingUp, Calendar, GraduationCap, FileText, Sparkles, HelpCircle } from 'lucide-react';
+import { Loader2, BookOpen, Wallet, ClipboardCheck, TrendingUp, Calendar, GraduationCap, FileText, Sparkles, HelpCircle, Megaphone } from 'lucide-react';
+import Link from 'next/link';
 import AIStudyAssistant from '@/components/AIStudyAssistant';
 
 export default function StudentDashboard() {
@@ -24,6 +25,7 @@ export default function StudentDashboard() {
   
   const [batches, setBatches] = useState([]);
   const [recentNotes, setRecentNotes] = useState([]);
+  const [notices, setNotices] = useState([]);
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -50,14 +52,16 @@ export default function StudentDashboard() {
         homeworkRes,
         examsRes,
         batchesRes,
-        notesRes
+        notesRes,
+        noticesRes
       ] = await Promise.all([
         fetch('/api/attendance', fetchOpts),
         fetch('/api/fees', fetchOpts),
         fetch('/api/homework', fetchOpts),
         fetch('/api/exams', fetchOpts),
         fetch('/api/batches', fetchOpts),
-        fetch('/api/notes', fetchOpts)
+        fetch('/api/notes', fetchOpts),
+        fetch('/api/notices', fetchOpts)
       ]);
 
       const attendanceData = await attendanceRes.json();
@@ -66,6 +70,8 @@ export default function StudentDashboard() {
       const examsData = await examsRes.json();
       const batchesData = await batchesRes.json();
       const notesData = await notesRes.json();
+      const noticesData = await noticesRes.json();
+      setNotices(noticesData.notices || []);
 
       // Attendance
       const attendance: any[] = attendanceData.attendance || [];
@@ -128,6 +134,9 @@ export default function StudentDashboard() {
     );
   }
 
+  const todayStr = new Date().toDateString();
+  const todayNotices = notices.filter((n: any) => new Date(n.createdAt).toDateString() === todayStr);
+
   return (
     <div className="p-6 bg-[#f9fafb] min-h-[calc(100vh-72px)] space-y-6">
       <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-2xl p-8 text-white shadow-lg relative overflow-hidden">
@@ -141,6 +150,37 @@ export default function StudentDashboard() {
           <GraduationCap className="w-48 h-48 -mr-8 -mt-8" />
         </div>
       </div>
+
+      {/* Center Notice Board Today's Announcements Banner */}
+      {todayNotices.length > 0 && (
+        <div className="mb-6 bg-slate-900 border border-slate-800 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden">
+          <div className="flex justify-between items-center mb-4 border-b border-slate-800 pb-3">
+            <div className="flex items-center gap-2">
+              <Megaphone className="w-5 h-5 text-blue-400 animate-pulse" />
+              <h3 className="font-extrabold text-sm text-white" style={{ color: '#ffffff' }}>Today's Center Announcements</h3>
+            </div>
+            <span className="text-[10px] font-extrabold bg-blue-500/20 border border-blue-400/30 text-blue-300 px-3 py-1 rounded-full uppercase tracking-wider">
+              {todayNotices.length} Active Notice(s)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {todayNotices.slice(0, 2).map((notice: any) => (
+              <div key={notice.id} className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700/80 space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 uppercase tracking-wider">
+                    {notice.category}
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    Today
+                  </span>
+                </div>
+                <h4 className="font-bold text-sm text-white" style={{ color: '#ffffff' }}>{notice.title}</h4>
+                <p className="text-xs text-slate-300 line-clamp-2">{notice.content}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {/* Attendance Card */}
@@ -199,60 +239,48 @@ export default function StudentDashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-auto lg:h-[600px]">
-        {/* Left Column: Batches & Notes */}
-        <div className="flex flex-col gap-6 h-full">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex-1 flex flex-col">
-            <h3 className="text-lg font-black text-gray-800 mb-4 flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-blue-600" /> My Batches
-            </h3>
-            <div className="space-y-3 overflow-y-auto pr-2">
-              {batches.length > 0 ? (
-                batches.map((batch: any) => (
-                  <div key={batch.id} className="p-4 rounded-xl border border-gray-100 bg-gray-50 hover:bg-gray-100 transition-colors">
-                    <h4 className="font-bold text-gray-800">{batch.name}</h4>
-                    <p className="text-sm text-gray-600 mt-1">{batch.Subject?.name} • {batch.Teacher?.name}</p>
-                    <p className="text-xs font-semibold text-blue-600 mt-2 bg-blue-50 inline-block px-2 py-1 rounded">{batch.timings}</p>
-                  </div>
-                ))
-              ) : (
-                <p className="text-gray-500 text-sm">Not enrolled in any batches.</p>
-              )}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex-1 flex flex-col">
-            <h3 className="text-lg font-black text-gray-800 mb-4 flex items-center gap-2">
-              <FileText className="w-5 h-5 text-indigo-600" /> Recent Notes
-            </h3>
-            <div className="space-y-3 overflow-y-auto pr-2">
-              {recentNotes.length > 0 ? (
-                recentNotes.map((note: any) => (
-                  <a key={note.id} href={note.url} target="_blank" rel="noopener noreferrer" className="block p-4 rounded-xl border border-gray-100 hover:border-indigo-200 hover:bg-indigo-50 transition-colors group">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <h4 className="font-bold text-gray-800 group-hover:text-indigo-700 transition-colors">{note.title}</h4>
-                        <p className="text-sm text-gray-600 mt-1">{note.Batch?.name}</p>
-                      </div>
-                      <span className="text-xs font-semibold bg-gray-100 text-gray-600 px-2 py-1 rounded group-hover:bg-indigo-100 group-hover:text-indigo-700">{note.type}</span>
-                    </div>
-                  </a>
-                ))
-              ) : (
-                <p className="text-gray-500 text-sm">No recent notes available.</p>
-              )}
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* My Batches */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col min-h-[350px]">
+          <h3 className="text-lg font-black text-gray-800 mb-4 flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-blue-600" /> My Batches
+          </h3>
+          <div className="space-y-3 overflow-y-auto pr-2">
+            {batches.length > 0 ? (
+              batches.map((batch: any) => (
+                <div key={batch.id} className="p-4 rounded-xl border border-gray-100 bg-gray-50 hover:bg-gray-100 transition-colors">
+                  <h4 className="font-bold text-gray-800">{batch.name}</h4>
+                  <p className="text-sm text-gray-600 mt-1">{batch.Subject?.name} • {batch.Teacher?.name}</p>
+                  <p className="text-xs font-semibold text-blue-600 mt-2 bg-blue-50 inline-block px-2 py-1 rounded">{batch.timings}</p>
+                </div>
+              ))
+            ) : (
+              <p className="text-gray-500 text-sm">Not enrolled in any batches.</p>
+            )}
           </div>
         </div>
 
-        {/* Right Column: AI Assistant */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col h-full overflow-hidden">
-          <div className="p-4 border-b border-gray-100 flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-700 text-white">
-            <HelpCircle className="w-5 h-5" />
-            <h3 className="font-bold">AI Study Assistant</h3>
-          </div>
-          <div className="flex-1 overflow-hidden relative bg-gray-50">
-            <AIStudyAssistant />
+        {/* Recent Notes */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col min-h-[350px]">
+          <h3 className="text-lg font-black text-gray-800 mb-4 flex items-center gap-2">
+            <FileText className="w-5 h-5 text-indigo-600" /> Recent Notes
+          </h3>
+          <div className="space-y-3 overflow-y-auto pr-2">
+            {recentNotes.length > 0 ? (
+              recentNotes.map((note: any) => (
+                <a key={note.id} href={note.url} target="_blank" rel="noopener noreferrer" className="block p-4 rounded-xl border border-gray-100 hover:border-indigo-200 hover:bg-indigo-50 transition-colors group">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h4 className="font-bold text-gray-800 group-hover:text-indigo-700 transition-colors">{note.title}</h4>
+                      <p className="text-sm text-gray-600 mt-1">{note.Batch?.name}</p>
+                    </div>
+                    <span className="text-xs font-semibold bg-gray-100 text-gray-600 px-2 py-1 rounded group-hover:bg-indigo-100 group-hover:text-indigo-700">{note.type}</span>
+                  </div>
+                </a>
+              ))
+            ) : (
+              <p className="text-gray-500 text-sm">No recent notes available.</p>
+            )}
           </div>
         </div>
       </div>

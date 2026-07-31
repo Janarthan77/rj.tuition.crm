@@ -30,9 +30,18 @@ export async function GET(request: Request) {
       where.student_id = student.id;
     } else if (role === 'parent') {
       // Parents can see their children's attendance
-      const parent = await prisma.parent.findFirst({ where: { userId: decoded.id as string }, include: { students: { select: { id: true } } } });
-      if (!parent) return NextResponse.json({ attendance: [] });
-      where.student_id = { in: parent.students.map(s => s.id) };
+      const parent = await prisma.parent.findFirst({
+        where: {
+          OR: [
+            { userId: decoded.id as string },
+            { id: decoded.id as string },
+            { User: { id: decoded.id as string } }
+          ]
+        },
+        include: { students: { select: { id: true } } }
+      });
+      if (!parent || !parent.students.length) return NextResponse.json({ attendance: [] });
+      where.student_id = { in: parent.students.map((s: any) => s.id) };
     } else if (role === 'teacher') {
       // Teachers see attendance of students in their batches
       const batches = await prisma.batch.findMany({ where: { teacherId: decoded.id as string }, include: { Students: { select: { id: true } } } });
