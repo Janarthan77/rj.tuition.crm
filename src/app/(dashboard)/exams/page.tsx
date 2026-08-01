@@ -290,7 +290,7 @@ export default function ExamsPage() {
   const overallPct = totalStudentMax > 0 ? Math.round((totalStudentMarks / totalStudentMax) * 100) : 0;
 
   return (
-    <div className="p-8 h-full min-h-screen" style={{ background: 'var(--background)' }}>
+    <div className="p-4 md:p-8 h-full min-h-screen" style={{ background: 'var(--background)' }}>
       {/* Header Section */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
         <div>
@@ -298,7 +298,7 @@ export default function ExamsPage() {
           <p className="text-slate-500 mt-1">Create exams, publish results, and generate report cards.</p>
         </div>
         
-        <div className="flex bg-white p-1.5 rounded-full border border-slate-100 shadow-slate-200">
+        <div className="flex bg-white p-1.5 rounded-2xl sm:rounded-full border border-slate-100 shadow-sm max-w-full overflow-x-auto custom-scrollbar shrink-0 whitespace-nowrap">
           {[
             { id: 'exams', label: 'Exams', icon: FileText },
             { id: 'rank', label: 'Rank List', icon: Trophy },
@@ -307,13 +307,13 @@ export default function ExamsPage() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-all ${
+              className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 rounded-xl sm:rounded-full text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 ${
                 activeTab === tab.id 
                   ? 'bg-blue-50 text-blue-700 border border-blue-600' 
                   : 'text-slate-500 hover:text-slate-600 border border-transparent'
               }`}
             >
-              <tab.icon className="w-4 h-4" />
+              <tab.icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               {tab.label}
             </button>
           ))}
@@ -331,21 +331,21 @@ export default function ExamsPage() {
             transition={{ duration: 0.2 }}
             className="space-y-6"
           >
-            <div className="flex justify-between items-center bg-white p-4 rounded-2xl border border-slate-100 shadow-slate-200">
-              <div className="relative">
+            <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+              <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 w-4 h-4" />
                 <input 
                   type="text" 
                   placeholder="Search exams..." 
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 pr-4 py-2.5 rounded-full border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 transition-all w-72 text-slate-800 placeholder-slate-400"
+                  className="pl-10 pr-4 py-2.5 rounded-full border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 transition-all w-full sm:w-72 text-slate-800 placeholder-slate-400"
                 />
               </div>
               {['admin', 'teacher', 'superadmin'].includes(userRole || '') && (
                 <button 
                   onClick={() => setIsCreateModalOpen(true)}
-                  className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-5 py-2 rounded-xl text-sm font-bold transition-colors shadow-lg shadow-blue-500/25 hover:shadow-blue-200 hover:opacity-90 flex items-center gap-2"
+                  className="w-full sm:w-auto justify-center bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-md shadow-blue-500/25 hover:opacity-90 flex items-center gap-2"
                 >
                   <Plus className="w-4 h-4" />
                   Create Exam
@@ -456,7 +456,7 @@ export default function ExamsPage() {
             transition={{ duration: 0.2 }}
             className="space-y-6"
           >
-            <div className="bg-white rounded-3xl p-8 border border-slate-100 shadow-slate-200">
+            <div className="bg-white rounded-3xl p-4 sm:p-8 border border-slate-100 shadow-slate-200">
               <div className="flex flex-col md:flex-row justify-between md:items-center mb-8 gap-4">
                 <div className="flex items-center gap-4">
                   <div className="p-3.5 bg-amber-50 text-amber-700 border border-amber-100 rounded-2xl shadow-inner">
@@ -680,22 +680,30 @@ export default function ExamsPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40"
+              className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40"
               onClick={() => setIsCreateModalOpen(false)}
             />
             <motion.div 
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-3xl p-8 z-50 shadow-2xl border border-slate-100"
+              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-lg bg-white rounded-3xl p-5 sm:p-8 z-50 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto custom-scrollbar"
             >
               <form onSubmit={handleCreateExam}>
-                <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-xl font-bold text-slate-800">Create New Exam</h2>
+                <div className="flex justify-between items-start mb-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 flex-shrink-0">
+                      <FileText className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-extrabold text-slate-800">Create New Exam</h2>
+                      <p className="text-xs text-slate-500 font-medium">Schedule an examination for students</p>
+                    </div>
+                  </div>
                   <button 
                     type="button"
                     onClick={() => setIsCreateModalOpen(false)}
-                    className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-50 rounded-full transition-colors"
+                    className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -703,24 +711,24 @@ export default function ExamsPage() {
 
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-600 mb-1">Exam Title</label>
+                    <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Exam Title</label>
                     <input 
                       type="text" 
                       required
                       value={examTitle}
                       onChange={(e) => setExamTitle(e.target.value)}
                       placeholder="e.g. Mid-Term Mathematics" 
-                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-blue-600/50 transition-all text-slate-800 placeholder-slate-400" 
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all text-slate-800 placeholder-slate-400 text-sm font-medium" 
                     />
                   </div>
                   
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-slate-600 mb-1">Subject</label>
+                      <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Subject</label>
                       <select 
                         value={subjectId}
                         onChange={(e) => setSubjectId(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-blue-600/50 transition-all text-slate-800"
+                        className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all text-slate-800 text-sm font-medium"
                       >
                         <option value="">Select a subject...</option>
                         {subjects.map((s: any) => (
@@ -729,11 +737,11 @@ export default function ExamsPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-slate-600 mb-1">Target Batch</label>
+                      <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Target Batch</label>
                       <select 
                         value={batchId}
                         onChange={(e) => setBatchId(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-blue-600/50 transition-all text-slate-800"
+                        className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all text-slate-800 text-sm font-medium"
                       >
                         <option value="">All Batches</option>
                         {batches.map((b: any) => (
@@ -743,42 +751,42 @@ export default function ExamsPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-slate-600 mb-1">Test Date</label>
+                      <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Test Date</label>
                       <input 
                         type="date" 
                         required
                         value={testDate}
                         onChange={(e) => setTestDate(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-blue-600/50 transition-all text-slate-800" 
+                        className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all text-slate-800 text-sm font-medium" 
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-slate-600 mb-1">Total Marks</label>
+                      <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Total Marks</label>
                       <input 
                         type="number" 
                         value={totalMarks}
                         onChange={(e) => setTotalMarks(e.target.value)}
                         placeholder="100"
-                        className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-blue-600/50 transition-all text-slate-800 placeholder-slate-400" 
+                        className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all text-slate-800 placeholder-slate-400 text-sm font-medium" 
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-8 flex justify-end gap-3 border-t border-slate-100 pt-4">
+                <div className="mt-8 flex flex-col-reverse sm:flex-row justify-end gap-3 border-t border-slate-100 pt-5">
                   <button 
                     type="button"
                     onClick={() => setIsCreateModalOpen(false)}
-                    className="px-5 py-2.5 rounded-xl text-slate-600 font-medium hover:bg-slate-50 transition-colors text-sm"
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-slate-600 font-semibold hover:bg-slate-100 transition-colors text-sm text-center"
                   >
                     Cancel
                   </button>
                   <button 
                     type="submit"
                     disabled={submitting}
-                    className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-2.5 rounded-xl font-bold transition-colors shadow-lg shadow-blue-500/25 hover:shadow-blue-200 hover:opacity-90 flex items-center gap-2 text-sm disabled:opacity-50"
+                    className="w-full sm:w-auto bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:opacity-95 flex items-center justify-center gap-2 text-sm disabled:opacity-50"
                   >
                     {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />} Save Exam
                   </button>

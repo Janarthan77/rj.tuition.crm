@@ -193,7 +193,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="flex-1 w-full p-6 md:p-8 flex flex-col min-h-screen" style={{ background: "var(--background)" }}>
+    <div className="flex-1 w-full p-4 md:p-8 flex flex-col min-h-screen" style={{ background: "var(--background)" }}>
       <div className="mb-8 border-b border-slate-100 pb-6 flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Settings</h1>
@@ -375,19 +375,19 @@ export default function SettingsPage() {
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-slate-600">Term Duration</label>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     <input
                       type="date"
                       value={termStartDate}
                       onChange={(e) => setTermStartDate(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 text-sm text-slate-800 "
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 text-xs sm:text-sm text-slate-800"
                     />
-                    <span className="text-slate-500">to</span>
+                    <span className="text-slate-500 text-xs text-center">to</span>
                     <input
                       type="date"
                       value={termEndDate}
                       onChange={(e) => setTermEndDate(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 text-sm text-slate-800 "
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 text-xs sm:text-sm text-slate-800"
                     />
                   </div>
                 </div>
@@ -406,7 +406,7 @@ export default function SettingsPage() {
 
           {activeTab === 'subjects' && (
             <div className="space-y-6 bg-white border border-slate-100 rounded-2xl p-6 md:p-8 shadow-slate-200">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div>
                   <h3 className="text-lg font-bold text-slate-800">Subjects</h3>
                   <p className="text-sm text-slate-500 mt-1">Manage the list of subjects offered.</p>
@@ -418,12 +418,12 @@ export default function SettingsPage() {
                     setSubjectCodeInput('');
                     setIsSubjectModalOpen(true);
                   }}
-                  className="flex items-center gap-2 bg-blue-50 text-blue-700 border border-blue-100 hover:bg-indigo-500/20 px-4 py-2 rounded-xl font-medium transition-colors text-sm"
+                  className="w-full sm:w-auto justify-center flex items-center gap-2 bg-blue-50 text-blue-700 border border-blue-100 hover:bg-blue-100 px-4 py-2 rounded-xl font-medium transition-colors text-sm whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-4 h-4" /> Add Subject
                 </button>
               </div>
-              <div className="border border-slate-100 rounded-2xl overflow-hidden bg-white">
+              <div className="border border-slate-100 rounded-2xl overflow-x-auto custom-scrollbar bg-white">
                 <table className="w-full text-left">
                   <thead className="bg-white border-b border-slate-100">
                     <tr>
@@ -470,14 +470,14 @@ export default function SettingsPage() {
 
           {activeTab === 'holidays' && (
             <div className="space-y-6 bg-white border border-slate-100 rounded-2xl p-6 md:p-8 shadow-slate-200">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div>
                   <h3 className="text-lg font-bold text-slate-800">Holidays</h3>
                   <p className="text-sm text-slate-500 mt-1">Declare global holidays for the tuition center.</p>
                 </div>
                 <button
                   onClick={() => setIsHolidayModalOpen(true)}
-                  className="flex items-center gap-2 bg-blue-50 text-blue-700 border border-blue-100 hover:bg-indigo-500/20 px-4 py-2 rounded-xl font-medium transition-colors text-sm"
+                  className="w-full sm:w-auto justify-center flex items-center gap-2 bg-blue-50 text-blue-700 border border-blue-100 hover:bg-blue-100 px-4 py-2 rounded-xl font-medium transition-colors text-sm whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-4 h-4" /> Add Holiday
                 </button>

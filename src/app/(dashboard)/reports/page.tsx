@@ -130,7 +130,7 @@ export default function ReportsPage() {
   }));
 
   return (
-    <div className="flex-1 w-full p-6 md:p-8 flex flex-col min-h-screen" style={{ background: "var(--background)" }}>
+    <div className="flex-1 w-full p-4 md:p-8 flex flex-col min-h-screen" style={{ background: "var(--background)" }}>
       {/* Header */}
       <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-6">
         <div>

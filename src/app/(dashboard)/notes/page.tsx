@@ -158,28 +158,28 @@ export default function NotesPage() {
   });
 
   return (
-    <div className="p-8 h-full min-h-screen" style={{ background: "var(--background)" }}>
+    <div className="p-4 md:p-8 h-full min-h-screen" style={{ background: "var(--background)" }}>
       {/* Header Section */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
           <h1 className="text-3xl font-extrabold text-slate-800 tracking-tight">Notes & Study Materials</h1>
           <p className="text-slate-500 mt-1">Upload PDFs, video lectures, images, and share learning resources with students.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+          <div className="relative w-full sm:w-64">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 w-4 h-4" />
             <input
               type="text"
               placeholder="Search materials..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 pr-4 py-2.5 rounded-full border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 text-slate-800 placeholder:text-slate-500 shadow-sm w-64"
+              className="w-full pl-10 pr-4 py-2.5 rounded-full border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 text-slate-800 placeholder:text-slate-500 shadow-sm"
             />
           </div>
           {['admin', 'teacher', 'superadmin'].includes(userRole || '') && (
             <button
               onClick={() => openUpload('pdf')}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-lg shadow-blue-500/25 flex items-center gap-2"
+              className="w-full sm:w-auto justify-center bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-lg shadow-blue-500/25 flex items-center gap-2 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               Upload Material
@@ -228,7 +228,7 @@ export default function NotesPage() {
       </div>
 
       {/* Main Content Table Section */}
-      <div className="bg-white rounded-3xl p-8 border border-slate-100 shadow-slate-200">
+      <div className="bg-white rounded-3xl p-4 sm:p-8 border border-slate-100 shadow-slate-200">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-8 gap-4">
           <h2 className="text-xl font-extrabold text-slate-800">Recent Study Materials</h2>
 
@@ -248,12 +248,12 @@ export default function NotesPage() {
             )}
 
             {/* Category Filter Pills */}
-            <div className="flex bg-white p-1 rounded-full overflow-x-auto border border-slate-100">
+            <div className="flex bg-white p-1 rounded-full overflow-x-auto custom-scrollbar no-scrollbar max-w-full border border-slate-100 shrink-0">
               {['all', 'pdf', 'video', 'image', 'link'].map(tab => (
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-bold capitalize transition-all whitespace-nowrap ${activeTab === tab ? 'bg-blue-50 text-blue-700 border border-blue-100 shadow-sm' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 border border-transparent'
+                  className={`px-4 py-1.5 rounded-full text-xs font-bold capitalize transition-all shrink-0 whitespace-nowrap ${activeTab === tab ? 'bg-blue-50 text-blue-700 border border-blue-100 shadow-sm' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 border border-transparent'
                     }`}
                 >
                   {tab}
@@ -380,7 +380,7 @@ export default function NotesPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl z-50 shadow-2xl border border-slate-100 overflow-hidden"
+              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-lg bg-white rounded-3xl z-50 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto custom-scrollbar"
             >
               <form onSubmit={handleSaveNote}>
                 <div className="flex justify-between items-center p-6 bg-slate-50 border-b border-slate-100">
@@ -398,7 +398,7 @@ export default function NotesPage() {
                   {/* Category Selector Pills */}
                   <div>
                     <label className="block text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-2">Category Type</label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {CATEGORIES.map(cat => (
                         <button
                           key={cat.id}

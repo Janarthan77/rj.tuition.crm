@@ -21,7 +21,9 @@ import {
   X,
   Loader2,
   CheckCircle,
-  AlertTriangle
+  AlertTriangle,
+  Edit,
+  Palmtree
 } from 'lucide-react';
 
 import { api } from '@/lib/api';
@@ -49,6 +51,7 @@ export default function AttendancePage() {
   const [batches, setBatches] = useState<any[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   const [allTimeAttendance, setAllTimeAttendance] = useState<any[]>([]);
+  const [holidays, setHolidays] = useState<any[]>([]);
   const [markedStatus, setMarkedStatus] = useState<Record<string, string>>({});
   
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -71,22 +74,25 @@ export default function AttendancePage() {
   const fetchAttendanceData = async () => {
     try {
       setLoading(true);
-      const [studentRes, batchRes, attRes, allAttRes] = await Promise.all([
+      const [studentRes, batchRes, attRes, allAttRes, holidayRes] = await Promise.all([
         api.getStudents().catch(() => ({ users: [] })),
         api.getBatches().catch(() => ({ batches: [] })),
         api.getAttendance(`date=${selectedDate}`).catch(() => ({ attendance: [] })),
-        api.getAttendance().catch(() => ({ attendance: [] }))
+        api.getAttendance().catch(() => ({ attendance: [] })),
+        api.getHolidays().catch(() => ({ holidays: [] }))
       ]);
 
       const loadedStudents = studentRes.users || [];
       const loadedBatches = batchRes.batches || [];
       const loadedAttendance = attRes.attendance || [];
       const loadedAllAttendance = allAttRes.attendance || [];
+      const loadedHolidays = holidayRes.holidays || [];
 
       setStudents(loadedStudents);
       setBatches(loadedBatches);
       setAttendanceRecords(loadedAttendance);
       setAllTimeAttendance(loadedAllAttendance);
+      setHolidays(loadedHolidays);
 
       // Pre-fill markedStatus map
       const statusMap: Record<string, string> = {};
@@ -314,15 +320,31 @@ export default function AttendancePage() {
         </div>
       </div>
 
-      {saveSuccessMsg && (
-        <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-3 text-emerald-700 font-bold text-sm shadow-sm animate-fade-in">
-          <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
-          {saveSuccessMsg}
-        </div>
-      )}
+      {/* Declared Holiday Notice Banner */}
+      {(() => {
+        const activeHoliday = holidays.find((h: any) => h.date === selectedDate);
+        if (!activeHoliday) return null;
+        return (
+          <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between text-amber-800 font-bold text-sm shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+                <Palmtree className="w-5 h-5 text-amber-700" />
+              </div>
+              <div>
+                <h4 className="font-extrabold text-amber-900 text-sm">Declared Center Holiday: {activeHoliday.name}</h4>
+                <p className="text-xs text-amber-700 font-medium">This date ({activeHoliday.date}) is a declared tuition holiday. No classes are scheduled.</p>
+              </div>
+            </div>
+            <span className="bg-amber-200/80 text-amber-900 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider shrink-0">
+              Center Holiday
+            </span>
+          </div>
+        );
+      })()}
+
 
       {/* Tabs */}
-      <div className="flex gap-2 mb-8 border-b border-slate-100">
+      <div className="flex gap-2 mb-6 border-b border-slate-100 overflow-x-auto custom-scrollbar shrink-0 whitespace-nowrap">
         {[
           { id: 'students', label: 'Student Attendance', icon: GraduationCap },
           { id: 'reports', label: 'Attendance Reports', icon: FileBarChart }
@@ -330,7 +352,7 @@ export default function AttendancePage() {
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-6 py-3.5 text-sm font-bold transition-all border-b-2 ${
+            className={`flex items-center gap-2 px-4 sm:px-6 py-3 text-xs sm:text-sm font-bold transition-all border-b-2 whitespace-nowrap shrink-0 ${
               activeTab === tab.id 
                 ? 'border-blue-600 text-blue-600 bg-blue-50/30' 
                 : 'bg-white text-slate-500 border-transparent hover:text-slate-700 hover:bg-slate-50'
@@ -353,9 +375,9 @@ export default function AttendancePage() {
             transition={{ duration: 0.2 }}
           >
             <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
-              <div className="p-6 border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-50">
-                <div className="flex flex-wrap gap-4 w-full md:w-auto flex-1">
-                  <div className="relative flex-1 md:w-64 min-w-[200px]">
+              <div className="p-4 sm:p-6 border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-50">
+                <div className="flex flex-col sm:flex-row flex-wrap gap-3 w-full md:w-auto flex-1">
+                  <div className="relative flex-1 w-full md:w-64">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
                     <input 
                       type="text" 
@@ -368,7 +390,7 @@ export default function AttendancePage() {
                   <select 
                     value={selectedBatchId}
                     onChange={(e) => setSelectedBatchId(e.target.value)}
-                    className="px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 bg-white text-slate-800 font-medium shadow-sm"
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 bg-white text-slate-800 font-medium shadow-sm w-full sm:w-auto"
                   >
                     <option value="">All Batches</option>
                     {batches.map((b: any) => (
@@ -377,20 +399,20 @@ export default function AttendancePage() {
                   </select>
                 </div>
 
-                <div className="flex items-center gap-3 w-full md:w-auto justify-end">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
                   {['admin', 'teacher', 'superadmin'].includes(userRole || '') && (
                     <>
                       <button 
                         type="button"
                         onClick={handleMarkAllPresent}
-                        className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-50 text-slate-700 transition-colors bg-white shadow-sm"
+                        className="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-50 text-slate-700 transition-colors bg-white shadow-sm flex items-center gap-1.5"
                       >
                         Mark All Present
                       </button>
                       <button 
                         onClick={handleSaveAttendance}
                         disabled={saving}
-                        className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white px-5 py-2 rounded-xl text-sm font-bold transition-colors shadow-md shadow-blue-500/25 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full sm:w-auto justify-center bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-colors shadow-md shadow-blue-500/25 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Save Attendance
                       </button>
@@ -399,22 +421,19 @@ export default function AttendancePage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="border-b border-slate-100 text-slate-400 uppercase text-xs bg-slate-50">
-                      <th className="py-4 px-6 font-extrabold tracking-wider">Name</th>
-                      <th className="py-4 px-6 font-extrabold tracking-wider">Roll No / Batch</th>
-                      <th className="py-4 px-6 font-extrabold tracking-wider text-center">Status</th>
-                      <th className="py-4 px-6 font-extrabold tracking-wider text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-50">
-                    {loading ? (
-                      <tr><td colSpan={4} className="text-center py-12 text-slate-500 font-medium"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />Loading attendance...</td></tr>
-                    ) : filteredStudents.length === 0 ? (
-                      <tr><td colSpan={4} className="text-center py-12 text-slate-500 font-medium">No students found for this filter.</td></tr>
-                    ) : filteredStudents.map((student, i) => {
+              {loading ? (
+                <div className="text-center py-12 text-slate-500 font-medium">
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />Loading attendance...
+                </div>
+              ) : filteredStudents.length === 0 ? (
+                <div className="text-center py-12 text-slate-500 font-medium px-4">
+                  No students found for this filter.
+                </div>
+              ) : (
+                <>
+                  {/* MOBILE CARDS VIEW (< md) */}
+                  <div className="block md:hidden divide-y divide-slate-100">
+                    {filteredStudents.map((student, i) => {
                       const sId = student.studentProfile?.id || student.id;
                       const name = student.name || 'Unknown Student';
                       const className = student.studentProfile?.class_name || student.Batches?.[0]?.name || 'Standard 10';
@@ -423,85 +442,169 @@ export default function AttendancePage() {
                       const canEdit = ['admin', 'teacher', 'superadmin'].includes(userRole || '');
 
                       return (
-                        <motion.tr 
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: Math.min(i * 0.03, 0.3) }}
-                          key={sId} 
-                          className="hover:bg-blue-50/40 transition-colors group bg-white border-b border-slate-50"
-                        >
-                          <td className="py-4 px-6">
+                        <div key={sId || i} className="p-4 space-y-3 hover:bg-blue-50/20 transition-colors">
+                          <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm shadow-sm">
+                              <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-extrabold text-sm shadow-sm shrink-0">
                                 {name.charAt(0).toUpperCase()}
                               </div>
                               <div>
-                                <span className="font-bold text-slate-800 text-sm block">{name}</span>
-                                <span className="text-xs text-slate-500 font-medium">{student.mobile || student.email || 'Student'}</span>
+                                <span className="font-extrabold text-slate-800 text-sm block">{name}</span>
+                                <span className="text-xs text-slate-500 font-medium bg-slate-100 px-2 py-0.5 rounded border border-slate-200 inline-block mt-0.5">{className}</span>
                               </div>
                             </div>
-                          </td>
-                          <td className="py-4 px-6 text-slate-600 text-sm font-medium">
-                            <span className="bg-slate-50 px-3 py-1 rounded-lg text-slate-600 border border-slate-200 text-xs font-bold shadow-sm">
-                              {className}
-                            </span>
-                          </td>
-                          <td className="py-4 px-6">
-                            {!canEdit ? (
-                              <div className="flex justify-center">
-                                <span className={`px-4 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 capitalize ${getStatusColor(currentStatus)}`}>
-                                  {currentStatus === 'present' && <CheckCircle2 className="w-4 h-4" />}
-                                  {currentStatus === 'absent' && <XCircle className="w-4 h-4" />}
-                                  {currentStatus === 'late' && <Clock className="w-4 h-4" />}
-                                  <span className="capitalize">{currentStatus}</span>
-                                </span>
-                              </div>
-                            ) : (
-                              <div className="flex items-center justify-center gap-2">
-                                {[
-                                  { id: 'present', label: 'Present', icon: CheckCircle2 },
-                                  { id: 'absent', label: 'Absent', icon: XCircle },
-                                  { id: 'late', label: 'Late', icon: Clock }
-                                ].map((option) => (
-                                  <button
-                                    key={option.id}
-                                    type="button"
-                                    onClick={() => handleStatusChange(sId, option.id)}
-                                    className={`p-2.5 rounded-xl border transition-all flex items-center gap-1.5 font-bold text-xs ${
-                                      currentStatus === option.id 
-                                        ? getStatusColor(option.id) 
-                                        : 'border-slate-200 text-slate-400 bg-white hover:bg-slate-50 hover:text-slate-600'
-                                    }`}
-                                    title={`Mark ${option.label}`}
-                                  >
-                                    <option.icon className="w-4 h-4" />
-                                    <span className="capitalize">{option.label}</span>
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-4 px-6 text-right">
-                            {canEdit && existingRecord ? (
+                            {canEdit && existingRecord && (
                               <button 
                                 type="button"
                                 onClick={() => openEditModal(existingRecord)}
-                                className="text-blue-600 bg-blue-50 hover:bg-blue-100 flex items-center gap-1 text-xs font-bold ml-auto px-3 py-1.5 rounded-lg transition-colors border border-blue-200"
+                                className="text-blue-600 bg-blue-50 hover:bg-blue-100 p-2 rounded-xl text-xs font-bold transition-colors border border-blue-200"
+                                title="Edit / Log"
                               >
-                                <History className="w-3.5 h-3.5" /> Edit / Log
+                                <History className="w-4 h-4" />
                               </button>
-                            ) : (
-                              <span className="text-slate-400 text-xs font-medium italic">
-                                {!canEdit ? 'Read-only' : 'Pending save'}
-                              </span>
                             )}
-                          </td>
-                        </motion.tr>
+                          </div>
+
+                          {/* Attendance Status Buttons */}
+                          {canEdit ? (
+                            <div className="grid grid-cols-3 gap-2 pt-1">
+                              {[
+                                { id: 'present', label: 'Present', short: 'P', icon: CheckCircle2 },
+                                { id: 'absent', label: 'Absent', short: 'A', icon: XCircle },
+                                { id: 'late', label: 'Late', short: 'L', icon: Clock }
+                              ].map((option) => (
+                                <button
+                                  key={option.id}
+                                  type="button"
+                                  onClick={() => handleStatusChange(sId, option.id)}
+                                  className={`py-2 px-2 rounded-xl border transition-all flex items-center justify-center gap-1.5 font-extrabold text-xs ${
+                                    currentStatus === option.id 
+                                      ? getStatusColor(option.id) 
+                                      : 'border-slate-200 text-slate-400 bg-white hover:bg-slate-50'
+                                  }`}
+                                >
+                                  <option.icon className="w-3.5 h-3.5" />
+                                  <span>{option.label}</span>
+                                </button>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="pt-1">
+                              <span className={`px-4 py-2 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 capitalize ${getStatusColor(currentStatus)}`}>
+                                {currentStatus === 'present' && <CheckCircle2 className="w-4 h-4" />}
+                                {currentStatus === 'absent' && <XCircle className="w-4 h-4" />}
+                                {currentStatus === 'late' && <Clock className="w-4 h-4" />}
+                                <span className="capitalize">{currentStatus}</span>
+                              </span>
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
+                  </div>
+
+                  {/* DESKTOP TABLE VIEW (>= md) */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-100 text-slate-400 uppercase text-xs bg-slate-50">
+                          <th className="py-4 px-6 font-extrabold tracking-wider">Name</th>
+                          <th className="py-4 px-6 font-extrabold tracking-wider">Roll No / Batch</th>
+                          <th className="py-4 px-6 font-extrabold tracking-wider text-center">Status</th>
+                          <th className="py-4 px-6 font-extrabold tracking-wider text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-50">
+                        {filteredStudents.map((student, i) => {
+                          const sId = student.studentProfile?.id || student.id;
+                          const name = student.name || 'Unknown Student';
+                          const className = student.studentProfile?.class_name || student.Batches?.[0]?.name || 'Standard 10';
+                          const currentStatus = markedStatus[sId] || 'present';
+                          const existingRecord = attendanceRecords.find((r: any) => r.student_id === sId);
+                          const canEdit = ['admin', 'teacher', 'superadmin'].includes(userRole || '');
+
+                          return (
+                            <motion.tr 
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: Math.min(i * 0.03, 0.3) }}
+                              key={sId} 
+                              className="hover:bg-blue-50/40 transition-colors group bg-white border-b border-slate-50"
+                            >
+                              <td className="py-4 px-6">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-9 h-9 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm shadow-sm">
+                                    {name.charAt(0).toUpperCase()}
+                                  </div>
+                                  <div>
+                                    <span className="font-bold text-slate-800 text-sm block">{name}</span>
+                                    <span className="text-xs text-slate-500 font-medium">{student.mobile || student.email || 'Student'}</span>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-4 px-6 text-slate-600 text-sm font-medium">
+                                <span className="bg-slate-50 px-3 py-1 rounded-lg text-slate-600 border border-slate-200 text-xs font-bold shadow-sm">
+                                  {className}
+                                </span>
+                              </td>
+                              <td className="py-4 px-6">
+                                {!canEdit ? (
+                                  <div className="flex justify-center">
+                                    <span className={`px-4 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 capitalize ${getStatusColor(currentStatus)}`}>
+                                      {currentStatus === 'present' && <CheckCircle2 className="w-4 h-4" />}
+                                      {currentStatus === 'absent' && <XCircle className="w-4 h-4" />}
+                                      {currentStatus === 'late' && <Clock className="w-4 h-4" />}
+                                      <span className="capitalize">{currentStatus}</span>
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center justify-center gap-2">
+                                    {[
+                                      { id: 'present', label: 'Present', icon: CheckCircle2 },
+                                      { id: 'absent', label: 'Absent', icon: XCircle },
+                                      { id: 'late', label: 'Late', icon: Clock }
+                                    ].map((option) => (
+                                      <button
+                                        key={option.id}
+                                        type="button"
+                                        onClick={() => handleStatusChange(sId, option.id)}
+                                        className={`p-2.5 rounded-xl border transition-all flex items-center gap-1.5 font-bold text-xs ${
+                                          currentStatus === option.id 
+                                            ? getStatusColor(option.id) 
+                                            : 'border-slate-200 text-slate-400 bg-white hover:bg-slate-50 hover:text-slate-600'
+                                        }`}
+                                        title={`Mark ${option.label}`}
+                                      >
+                                        <option.icon className="w-4 h-4" />
+                                        <span className="capitalize">{option.label}</span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-4 px-6 text-right">
+                                {canEdit && existingRecord ? (
+                                  <button 
+                                    type="button"
+                                    onClick={() => openEditModal(existingRecord)}
+                                    className="text-blue-600 bg-blue-50 hover:bg-blue-100 flex items-center gap-1 text-xs font-bold ml-auto px-3 py-1.5 rounded-lg transition-colors border border-blue-200"
+                                  >
+                                    <History className="w-3.5 h-3.5" /> Edit / Log
+                                  </button>
+                                ) : (
+                                  <span className="text-slate-400 text-xs font-medium italic">
+                                    {!canEdit ? 'Read-only' : 'Pending save'}
+                                  </span>
+                                )}
+                              </td>
+                            </motion.tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </div>
           </motion.div>
         )}

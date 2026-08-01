@@ -90,51 +90,69 @@ export async function GET(request: Request) {
       }
     }
 
-    const users = await prisma.user.findMany({
-      where: whereClause,
-      include: {
-        features: true,
-        Batches: {
-          include: {
-            Subject: true,
-            Students: true
-          }
-        },
-        students: true,
-        studentProfile: {
-          include: {
-            Parent: {
-              include: {
-                User: {
-                  select: { id: true, email: true, mobile: true, name: true }
-                }
-              }
-            },
-            Batches: true,
-            Documents: true
-          }
-        },
-        parentProfile: {
-          include: {
-            students: {
-              include: {
-                Fee: true
-              }
+    let users: any[] = [];
+    try {
+      users = await prisma.user.findMany({
+        where: whereClause,
+        include: {
+          features: true,
+          Batches: {
+            include: {
+              Subject: true,
+              Students: true
             }
+          },
+          students: true,
+          studentProfile: {
+            include: {
+              Parent: {
+                include: {
+                  User: {
+                    select: { id: true, email: true, mobile: true, name: true }
+                  }
+                }
+              },
+              Batches: true,
+              Documents: true
+            }
+          },
+          parentProfile: {
+            include: {
+              students: true
+            }
+          },
+          _count: {
+            select: { students: true, Batches: true }
           }
         },
-        _count: {
-          select: { students: true, teachers: true, Batches: true }
-        }
-      },
-      orderBy: { name: 'asc' }
-    });
+        orderBy: { name: 'asc' }
+      });
+    } catch (dbErr: any) {
+      console.warn('Deep include failed in GET /api/users, falling back to simple query:', dbErr.message);
+      users = await prisma.user.findMany({
+        where: whereClause,
+        include: {
+          studentProfile: {
+            include: {
+              Batches: true
+            }
+          },
+          parentProfile: {
+            include: {
+              students: true
+            }
+          },
+          Batches: true
+        },
+        orderBy: { name: 'asc' }
+      });
+    }
 
     return NextResponse.json({ users });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error fetching users:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch users' },
+      { error: error?.message || 'Failed to fetch users' },
       { status: 500 }
     );
   }

@@ -299,7 +299,7 @@ export default function FeesPage() {
   });
 
   return (
-    <div className="p-8 h-full  min-h-screen" style={{ background: "var(--background)" }}>
+    <div className="p-4 md:p-8 h-full min-h-screen" style={{ background: "var(--background)" }}>
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
@@ -308,10 +308,10 @@ export default function FeesPage() {
             {isStudent ? 'View your fee payments, due status, and enrolled fee structure.' : 'Manage student fees, track outstanding dues, and edit fee structures.'}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
           <button 
             onClick={handleExportCSV}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-full hover:bg-slate-50 transition-all text-xs font-bold shadow-sm"
+            className="w-full sm:w-auto justify-center flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-full hover:bg-slate-50 transition-all text-xs font-bold shadow-sm whitespace-nowrap"
           >
             <Download className="w-4 h-4" /> Export Report
           </button>
@@ -319,13 +319,13 @@ export default function FeesPage() {
             <>
               <button 
                 onClick={handleGenerateBulkInvoices}
-                className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 text-blue-700 border border-blue-100 rounded-full hover:bg-blue-100 transition-all text-xs font-bold shadow-sm"
+                className="w-full sm:w-auto justify-center flex items-center gap-2 px-4 py-2.5 bg-blue-50 text-blue-700 border border-blue-100 rounded-full hover:bg-blue-100 transition-all text-xs font-bold shadow-sm whitespace-nowrap"
               >
                 <BookOpen className="w-4 h-4" /> Generate Invoices in DB
               </button>
               <button 
                 onClick={() => setIsAddFeeModalOpen(true)}
-                className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white rounded-full text-xs font-bold transition-all shadow-lg shadow-blue-500/25 hover:shadow-indigo-500/50"
+                className="w-full sm:w-auto justify-center flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white rounded-full text-xs font-bold transition-all shadow-lg shadow-blue-500/25 hover:shadow-indigo-500/50 whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" /> Collect Fee
               </button>
@@ -384,9 +384,9 @@ export default function FeesPage() {
       </div>
 
       {/* Main Content Area */}
-      <div className="bg-white rounded-3xl p-8 border border-slate-100 shadow-sm flex-1 flex flex-col">
+      <div className="bg-white rounded-3xl p-4 sm:p-8 border border-slate-100 shadow-sm flex-1 flex flex-col min-w-0">
         {/* Navigation Tabs */}
-        <div className="flex border-b border-slate-100 mb-6">
+        <div className="flex border-b border-slate-100 mb-6 overflow-x-auto custom-scrollbar no-scrollbar flex-nowrap shrink-0 whitespace-nowrap max-w-full">
           {[
             { id: 'overview', label: 'Recent Transactions' },
             { id: 'dues', label: 'Outstanding Dues' },
@@ -395,7 +395,7 @@ export default function FeesPage() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`pb-4 px-5 text-xs font-extrabold transition-all border-b-2 ${
+              className={`pb-4 px-4 sm:px-5 text-xs font-extrabold transition-all border-b-2 shrink-0 whitespace-nowrap ${
                 activeTab === tab.id 
                   ? 'border-blue-600 text-blue-700 bg-blue-50/30' 
                   : 'border-transparent text-slate-500 hover:text-slate-600'
@@ -637,7 +637,7 @@ export default function FeesPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl p-8 z-50 shadow-2xl border border-slate-100"
+              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-lg bg-white rounded-3xl p-5 sm:p-8 z-50 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto custom-scrollbar"
             >
               <form onSubmit={handleRecordPayment}>
                 <div className="flex justify-between items-center mb-6">
@@ -673,7 +673,7 @@ export default function FeesPage() {
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-1.5">Total Fee Amount (₹) *</label>
                       <input 
@@ -700,7 +700,7 @@ export default function FeesPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-1.5">Payment Date</label>
                       <input 
@@ -775,7 +775,7 @@ export default function FeesPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl p-8 z-50 shadow-2xl border border-slate-100"
+              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-lg bg-white rounded-3xl p-5 sm:p-8 z-50 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto custom-scrollbar"
             >
               <form onSubmit={handleSaveEditedFee}>
                 <div className="flex justify-between items-center mb-6">
@@ -793,7 +793,7 @@ export default function FeesPage() {
                 </div>
 
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-1.5">Total Fee Amount (₹)</label>
                       <input 

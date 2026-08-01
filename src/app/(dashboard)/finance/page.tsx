@@ -221,7 +221,7 @@ export default function FinancePage() {
   const showSalaryAlert = isEndOfMonth && pendingSalaryTeachers.length > 0;
 
   return (
-    <div className="flex-1 w-full p-6 md:p-8 flex flex-col min-h-screen" style={{ background: 'var(--background)' }}>
+    <div className="flex-1 w-full p-4 md:p-8 flex flex-col min-h-screen" style={{ background: 'var(--background)' }}>
       {/* Month-End Salary Reminder Alert Banner */}
       {showSalaryAlert && (
         <div className="mb-6 bg-gradient-to-r from-amber-500 via-rose-500 to-indigo-600 text-white p-5 rounded-2xl shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 animate-in slide-in-from-top duration-300 border border-white/20">
@@ -261,13 +261,13 @@ export default function FinancePage() {
           <h1 className="text-3xl font-extrabold text-slate-800 tracking-tight">Finance Management</h1>
           <p className="text-slate-500 mt-1">Track your tuition center's income, expenses, salaries, and overall profitability.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
           <button 
             onClick={() => {
               setRecordType('income');
               setIsAddRecordModalOpen(true);
             }}
-            className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-full text-xs font-bold transition-all shadow-lg shadow-blue-500/25 hover:shadow-blue-200 hover:opacity-90"
+            className="w-full sm:w-auto justify-center flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-full text-xs font-bold transition-all shadow-lg shadow-blue-500/25 hover:shadow-blue-200 hover:opacity-90 whitespace-nowrap"
           >
             <Plus className="w-4 h-4" /> Add Record
           </button>
@@ -431,14 +431,14 @@ export default function FinancePage() {
               {/* --- TEACHER SALARY TAB --- */}
               {activeTab === 'salary' && (
                 <div className="space-y-6 animate-in fade-in duration-300">
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                     <div>
                       <h3 className="text-xl font-extrabold text-slate-800">Teacher Salary Management</h3>
                       <p className="text-xs text-slate-500 font-medium mt-0.5">Track teacher salary status for {currentMonthName} {today.getFullYear()} and record payments.</p>
                     </div>
                     <button 
                       onClick={() => { setRecordType('salary'); setCategory('Teacher Salary'); setIsAddRecordModalOpen(true); }}
-                      className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white border border-blue-100 px-5 py-2.5 rounded-full text-xs font-bold transition-all shadow-lg shadow-blue-500/25 flex items-center gap-1.5"
+                      className="w-full sm:w-auto justify-center bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white border border-blue-100 px-5 py-2.5 rounded-full text-xs font-bold transition-all shadow-lg shadow-blue-500/25 flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     >
                       <Plus className="w-4 h-4" /> Pay Salary
                     </button>
@@ -449,11 +449,11 @@ export default function FinancePage() {
                       <table className="w-full text-left border-collapse">
                         <thead>
                           <tr className="border-b border-slate-100 text-slate-500 text-[11px] font-extrabold uppercase tracking-wider bg-slate-50">
-                            <th className="py-3.5 px-6">Teacher Name</th>
-                            <th className="py-3.5 px-6">Qualification / Phone</th>
-                            <th className="py-3.5 px-6">Monthly Salary (₹)</th>
-                            <th className="py-3.5 px-6">{currentMonthName.toUpperCase()} STATUS</th>
-                            <th className="py-3.5 px-6 text-right">Action</th>
+                            <th className="py-3.5 px-3.5 sm:px-6">Teacher Name</th>
+                            <th className="py-3.5 px-3.5 sm:px-6">Qualification / Phone</th>
+                            <th className="py-3.5 px-3.5 sm:px-6">Monthly Salary (₹)</th>
+                            <th className="py-3.5 px-3.5 sm:px-6">{currentMonthName.toUpperCase()} STATUS</th>
+                            <th className="py-3.5 px-3.5 sm:px-6 text-right">Action</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-50 bg-white">
@@ -469,27 +469,27 @@ export default function FinancePage() {
 
                             return (
                               <tr key={t.id} className="hover:bg-blue-50/40 transition-colors">
-                                <td className="py-4 px-6 font-extrabold text-slate-800 text-sm">{t.name}</td>
-                                <td className="py-4 px-6 text-xs text-slate-500 font-medium">
+                                <td className="py-4 px-3.5 sm:px-6 font-extrabold text-slate-800 text-sm">{t.name}</td>
+                                <td className="py-4 px-3.5 sm:px-6 text-xs text-slate-500 font-medium">
                                   {t.qualification || 'Staff'} • {t.mobile || 'N/A'}
                                 </td>
-                                <td className="py-4 px-6 font-black text-slate-800 text-sm">
+                                <td className="py-4 px-3.5 sm:px-6 font-black text-slate-800 text-sm">
                                   ₹{Number(t.baseSalary || 15000).toLocaleString()}
                                 </td>
-                                <td className="py-4 px-6">
+                                <td className="py-4 px-3.5 sm:px-6">
                                   {isPaid ? (
-                                    <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-100 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                                    <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-100 px-3 py-1 rounded-full text-xs font-bold shadow-sm whitespace-nowrap">
                                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                                       Paid on {new Date(salaryTx.date).toLocaleDateString()}
                                     </span>
                                   ) : (
-                                    <span className="inline-flex items-center gap-1.5 bg-rose-50 text-rose-600 border border-rose-100 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                                    <span className="inline-flex items-center gap-1.5 bg-rose-50 text-rose-600 border border-rose-100 px-3 py-1 rounded-full text-xs font-bold shadow-sm whitespace-nowrap">
                                       <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
                                       Pending ({currentMonthName})
                                     </span>
                                   )}
                                 </td>
-                                <td className="py-4 px-6 text-right">
+                                <td className="py-4 px-3.5 sm:px-6 text-right">
                                   <button 
                                     onClick={() => {
                                       setSelectedTeacherId(t.id);
@@ -524,10 +524,10 @@ export default function FinancePage() {
                       <table className="w-full text-left border-collapse">
                         <thead>
                           <tr className="border-b border-slate-100 text-slate-500 text-[11px] font-extrabold uppercase tracking-wider bg-slate-50">
-                            <th className="py-3.5 px-6">Payment Date</th>
-                            <th className="py-3.5 px-6">Teacher / Description</th>
-                            <th className="py-3.5 px-6 text-right">Amount Paid</th>
-                            <th className="py-3.5 px-6 text-right">Action</th>
+                            <th className="py-3.5 px-3.5 sm:px-6">Payment Date</th>
+                            <th className="py-3.5 px-3.5 sm:px-6">Teacher / Description</th>
+                            <th className="py-3.5 px-3.5 sm:px-6 text-right">Amount Paid</th>
+                            <th className="py-3.5 px-3.5 sm:px-6 text-right">Action</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-50 bg-white">
@@ -540,14 +540,14 @@ export default function FinancePage() {
                           ) : (
                             transactions.filter(t => t.type === 'Salary').map(t => (
                               <tr key={t.id} className="hover:bg-blue-50/40 transition-colors">
-                                <td className="py-4 px-6 text-xs text-slate-500 font-medium">{new Date(t.date).toLocaleDateString()}</td>
-                                <td className="py-4 px-6 font-bold text-slate-800 text-sm">
+                                <td className="py-4 px-3.5 sm:px-6 text-xs text-slate-500 font-medium whitespace-nowrap">{new Date(t.date).toLocaleDateString()}</td>
+                                <td className="py-4 px-3.5 sm:px-6 font-bold text-slate-800 text-sm">
                                   {t.description || 'Teacher Salary'}
                                 </td>
-                                <td className="py-4 px-6 text-right font-black text-blue-700 text-sm">
+                                <td className="py-4 px-3.5 sm:px-6 text-right font-black text-blue-700 text-sm whitespace-nowrap">
                                   -₹{Number(t.amount).toLocaleString()}
                                 </td>
-                                <td className="py-4 px-6 text-right">
+                                <td className="py-4 px-3.5 sm:px-6 text-right">
                                   <button onClick={() => handleDeleteTransaction(t.id)} className="text-slate-500 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors">
                                     <Trash2 className="w-4 h-4" />
                                   </button>
@@ -657,7 +657,7 @@ export default function FinancePage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl p-8 z-50 shadow-2xl border border-slate-100"
+              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-lg bg-white rounded-3xl p-5 sm:p-8 z-50 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto custom-scrollbar"
             >
               <form onSubmit={handleSaveRecord}>
                 <div className="flex justify-between items-center mb-6">
@@ -697,7 +697,7 @@ export default function FinancePage() {
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-1.5">Amount (₹) *</label>
                       <input 

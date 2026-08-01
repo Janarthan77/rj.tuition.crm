@@ -230,28 +230,28 @@ export default function HomeworkPage() {
   );
 
   return (
-    <div className="p-8 h-full min-h-screen" style={{ background: "var(--background)" }}>
+    <div className="p-4 md:p-8 h-full min-h-screen" style={{ background: "var(--background)" }}>
       {/* Header Section */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
         <div>
           <h1 className="text-3xl font-extrabold text-slate-800 tracking-tight">Homework Management</h1>
           <p className="text-slate-500 mt-1">Assign tasks, track progress, and evaluate submissions.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+          <div className="relative w-full sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 w-4 h-4" />
             <input 
               type="text" 
               placeholder="Search assignments..." 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 pr-4 py-2.5 rounded-full border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 transition-all w-64 shadow-sm text-slate-800 placeholder:text-slate-500"
+              className="w-full pl-9 pr-4 py-2.5 rounded-full border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 transition-all shadow-sm text-slate-800 placeholder:text-slate-500"
             />
           </div>
           {['admin', 'teacher', 'superadmin'].includes(userRole || '') && (
             <button 
               onClick={() => setIsAssignModalOpen(true)}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-lg shadow-blue-500/25 flex items-center gap-2"
+              className="w-full sm:w-auto justify-center bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-lg shadow-blue-500/25 flex items-center gap-2 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               Assign Homework
@@ -282,7 +282,7 @@ export default function HomeworkPage() {
       </div>
 
       {/* Main Content Area */}
-      <div className="bg-white rounded-3xl p-8 border border-slate-100 shadow-sm">
+      <div className="bg-white rounded-3xl p-4 sm:p-8 border border-slate-100 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
           <h2 className="text-xl font-extrabold text-slate-800">Recent Assignments</h2>
           
@@ -447,7 +447,7 @@ export default function HomeworkPage() {
                     />
                   </div>
                   
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-bold text-slate-800 mb-1.5">Subject</label>
                       <select 

@@ -5,13 +5,13 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import RoleGate from '@/components/RoleGate';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  UsersRound, 
-  Search, 
-  Plus, 
-  MoreVertical, 
-  Edit2, 
-  Trash2, 
+import {
+  UsersRound,
+  Search,
+  Plus,
+  MoreVertical,
+  Edit2,
+  Trash2,
   Eye,
   BookOpen,
   CalendarDays,
@@ -50,7 +50,7 @@ export default function TeacherManagementPage() {
   const [activeTab, setActiveTab] = useState('profile');
   const [selectedTeacher, setSelectedTeacher] = useState<any>(null);
   const [isEditMode, setIsEditMode] = useState(false);
-  
+
   const [teachers, setTeachers] = useState<any[]>([]);
   const [allSubjects, setAllSubjects] = useState<any[]>([]);
   const [allBatches, setAllBatches] = useState<any[]>([]);
@@ -63,7 +63,7 @@ export default function TeacherManagementPage() {
   const [passwordInput, setPasswordInput] = useState('Teacher@123');
   const [qualificationInput, setQualificationInput] = useState('M.Sc / B.Ed');
   const [addressInput, setAddressInput] = useState('');
-  
+
   // Subjects & Batches Form State
   const [selectedSubjectIds, setSelectedSubjectIds] = useState<string[]>([]);
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
@@ -141,14 +141,14 @@ export default function TeacherManagementPage() {
 
   const toggleSubjectSelect = (id: string) => {
     if (!isEditMode) return;
-    setSelectedSubjectIds(prev => 
+    setSelectedSubjectIds(prev =>
       prev.includes(id) ? prev.filter(sId => sId !== id) : [...prev, id]
     );
   };
 
   const toggleBatchSelect = (id: string) => {
     if (!isEditMode) return;
-    setSelectedBatchIds(prev => 
+    setSelectedBatchIds(prev =>
       prev.includes(id) ? prev.filter(bId => bId !== id) : [...prev, id]
     );
   };
@@ -216,35 +216,35 @@ export default function TeacherManagementPage() {
     return 'bg-slate-50 text-slate-600 border-slate-200';
   };
 
-  const filteredTeachers = teachers.filter(t => 
+  const filteredTeachers = teachers.filter(t =>
     t.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     t.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     t.mobile?.includes(searchTerm)
   );
 
   return (
-    <div className="p-8 h-full bg-slate-50/50 min-h-screen">
+    <div className="p-4 md:p-8 h-full bg-slate-50/50 min-h-screen">
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-800 tracking-tight">Teacher Management</h1>
-          <p className="text-slate-500 mt-1">Manage teaching staff, subjects, batches, and payroll.</p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">Teacher Management</h1>
+          <p className="text-slate-500 text-xs sm:text-sm mt-1">Manage teaching staff, subjects, batches, and payroll.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+          <div className="relative w-full sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
-            <input 
-              type="text" 
-              placeholder="Search teachers..." 
+            <input
+              type="text"
+              placeholder="Search teachers..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 pr-4 py-2.5 rounded-full border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all w-64 shadow-sm text-slate-800"
+              className="pl-9 pr-4 py-2.5 rounded-full border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all w-full shadow-sm text-slate-800"
             />
           </div>
           <RoleGate permission="teachers:create">
-            <button 
+            <button
               onClick={() => openTeacherModal('add')}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-full text-sm font-medium transition-all shadow-md shadow-indigo-200 flex items-center gap-2"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-full text-sm font-medium transition-all shadow-md shadow-indigo-200 flex items-center justify-center gap-2 shrink-0"
             >
               <Plus className="w-4 h-4" />
               Add Teacher
@@ -260,7 +260,7 @@ export default function TeacherManagementPage() {
         ) : filteredTeachers.length === 0 ? (
           <div className="col-span-full text-center py-8 text-slate-500">No teachers found.</div>
         ) : filteredTeachers.map((teacher, i) => (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: i * 0.05 }}
@@ -268,7 +268,7 @@ export default function TeacherManagementPage() {
             className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm hover:shadow-xl hover:border-indigo-100 transition-all group relative overflow-hidden"
           >
             <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-bl-full -mr-4 -mt-4 opacity-50 group-hover:scale-110 transition-transform"></div>
-            
+
             <div className="flex justify-between items-start mb-4 relative z-10">
               <span className={`text-xs font-bold px-3 py-1 rounded-full border ${getStatusBadge(teacher.isActive ? 'Active' : 'On Leave')}`}>
                 {teacher.isActive ? 'Active' : 'On Leave'}
@@ -277,7 +277,7 @@ export default function TeacherManagementPage() {
                 <MoreVertical className="w-5 h-5" />
               </button>
             </div>
-            
+
             <div className="flex flex-col items-center mb-6 relative z-10">
               <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-indigo-100 to-blue-50 text-indigo-700 flex items-center justify-center font-bold text-2xl shadow-inner mb-3 border-4 border-white">
                 {teacher.name?.charAt(0) || 'T'}
@@ -298,13 +298,13 @@ export default function TeacherManagementPage() {
             </div>
 
             <div className="pt-2 relative z-10 flex gap-2">
-              <button 
+              <button
                 onClick={() => openTeacherModal('view', teacher)}
                 className="flex-1 bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-600 text-slate-600 py-2 rounded-xl text-sm font-bold transition-colors flex justify-center items-center gap-2 shadow-sm"
               >
                 <Eye className="w-4 h-4" /> View Profile
               </button>
-              <button 
+              <button
                 onClick={() => { openTeacherModal('view', teacher); setIsEditMode(true); }}
                 className="w-10 bg-slate-50 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600 flex items-center justify-center rounded-xl transition-colors"
               >
@@ -319,14 +319,14 @@ export default function TeacherManagementPage() {
       <AnimatePresence>
         {isModalOpen && (
           <>
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40"
               onClick={() => setIsModalOpen(false)}
             />
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, x: '100%' }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: '100%' }}
@@ -335,46 +335,48 @@ export default function TeacherManagementPage() {
             >
               <form onSubmit={handleSaveTeacher} className="flex flex-col h-full">
                 {/* Modal Header */}
-                <div className="p-6 border-b border-slate-200 bg-white flex justify-between items-start">
-                  <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-2xl shadow-inner border border-indigo-200">
-                      {selectedTeacher && modalMode === 'view' ? selectedTeacher.name.charAt(0) : <UsersRound className="w-8 h-8" />}
+                <div className="p-4 sm:p-6 border-b border-slate-200 bg-white flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="absolute top-4 right-4 sm:static p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors order-first sm:order-last"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+
+                  <div className="flex items-center gap-3 sm:gap-4 pr-8 sm:pr-0">
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xl sm:text-2xl shadow-inner border border-indigo-200 shrink-0">
+                      {selectedTeacher && modalMode === 'view' ? selectedTeacher.name.charAt(0) : <UsersRound className="w-6 h-6 sm:w-7 sm:h-7" />}
                     </div>
                     <div>
-                      <h2 className="text-2xl font-bold text-slate-800">
+                      <h2 className="text-lg sm:text-2xl font-extrabold text-slate-800 tracking-tight">
                         {modalMode === 'add' ? 'New Teacher Registration' : selectedTeacher?.name}
                       </h2>
-                      <p className="text-slate-500 font-medium">{modalMode === 'add' ? 'Fill out the details below' : selectedTeacher?.email}</p>
+                      <p className="text-slate-500 text-xs sm:text-sm font-medium">{modalMode === 'add' ? 'Fill out the details below' : selectedTeacher?.email}</p>
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    {modalMode === 'view' && !isEditMode && (
-                      <button 
-                        type="button"
-                        onClick={() => setIsEditMode(true)}
-                        className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-full transition-colors flex items-center gap-2 px-4 font-medium text-sm border border-indigo-100"
-                      >
-                        <Edit2 className="w-4 h-4" /> Edit Profile
-                      </button>
-                    )}
-                    {modalMode === 'view' && (
-                      <button 
+
+                  {modalMode === 'view' && (
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                      {!isEditMode && (
+                        <button
+                          type="button"
+                          onClick={() => setIsEditMode(true)}
+                          className="flex-1 sm:flex-initial px-3.5 py-1.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors flex items-center justify-center gap-1.5 font-bold text-xs border border-indigo-100"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" /> Edit
+                        </button>
+                      )}
+                      <button
                         type="button"
                         onClick={handleDeleteTeacher}
                         disabled={deleting}
-                        className="p-2 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-full transition-colors flex items-center gap-2 px-4 font-medium text-sm border border-rose-100 disabled:opacity-50"
+                        className="flex-1 sm:flex-initial px-3.5 py-1.5 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition-colors flex items-center justify-center gap-1.5 font-bold text-xs border border-rose-100 disabled:opacity-50"
                       >
-                        {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Delete Profile
+                        {deleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />} Delete
                       </button>
-                    )}
-                    <button 
-                      type="button"
-                      onClick={() => setIsModalOpen(false)}
-                      className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                  </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Navigation Tabs */}
@@ -389,11 +391,10 @@ export default function TeacherManagementPage() {
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`flex items-center gap-2 px-5 py-4 text-sm font-bold border-b-2 transition-colors whitespace-nowrap ${
-                        activeTab === tab.id 
-                          ? 'border-indigo-600 text-indigo-600' 
-                          : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-                      }`}
+                      className={`flex items-center gap-2 px-5 py-4 text-sm font-bold border-b-2 transition-colors whitespace-nowrap ${activeTab === tab.id
+                        ? 'border-indigo-600 text-indigo-600'
+                        : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
+                        }`}
                     >
                       <tab.icon className="w-4 h-4" />
                       {tab.label}
@@ -409,37 +410,37 @@ export default function TeacherManagementPage() {
                       <motion.div key="profile" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="space-y-6">
                         <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
                           <h3 className="font-bold text-slate-800 border-b border-slate-100 pb-2 mb-4">Personal Details</h3>
-                          <div className="grid grid-cols-2 gap-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                               <label className="block text-sm font-bold text-slate-700 mb-1">Full Name</label>
-                              <input 
-                                disabled={!isEditMode} 
-                                type="text" 
+                              <input
+                                disabled={!isEditMode}
+                                type="text"
                                 required
                                 value={nameInput}
                                 onChange={(e) => setNameInput(e.target.value)}
-                                placeholder="e.g. Dr. Alan Grant" 
-                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-80 transition-all text-slate-800" 
+                                placeholder="e.g. Dr. Alan Grant"
+                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-80 transition-all text-slate-800"
                               />
                             </div>
                             <div>
                               <label className="block text-sm font-bold text-slate-700 mb-1">Qualification</label>
-                              <input 
-                                disabled={!isEditMode} 
-                                type="text" 
+                              <input
+                                disabled={!isEditMode}
+                                type="text"
                                 value={qualificationInput}
                                 onChange={(e) => setQualificationInput(e.target.value)}
-                                placeholder="e.g. Ph.D Biology" 
-                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-80 transition-all text-slate-800" 
+                                placeholder="e.g. Ph.D Biology"
+                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-80 transition-all text-slate-800"
                               />
                             </div>
                           </div>
 
                           <div>
                             <label className="block text-sm font-bold text-slate-700 mb-1">Residential Address</label>
-                            <textarea 
-                              disabled={!isEditMode} 
-                              rows={2} 
+                            <textarea
+                              disabled={!isEditMode}
+                              rows={2}
                               value={addressInput}
                               onChange={(e) => setAddressInput(e.target.value)}
                               placeholder="Address details..."
@@ -447,29 +448,29 @@ export default function TeacherManagementPage() {
                             ></textarea>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                               <label className="block text-sm font-bold text-slate-700 mb-1">Phone Number</label>
-                              <input 
-                                disabled={!isEditMode} 
-                                type="text" 
+                              <input
+                                disabled={!isEditMode}
+                                type="text"
                                 required
                                 value={mobileInput}
                                 onChange={(e) => setMobileInput(e.target.value)}
                                 placeholder="+91 9876543210"
-                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-80 transition-all text-slate-800" 
+                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-80 transition-all text-slate-800"
                               />
                             </div>
                             <div>
                               <label className="block text-sm font-bold text-slate-700 mb-1">Email Address</label>
-                              <input 
-                                disabled={!isEditMode} 
-                                type="email" 
+                              <input
+                                disabled={!isEditMode}
+                                type="email"
                                 required
                                 value={emailInput}
                                 onChange={(e) => setEmailInput(e.target.value)}
                                 placeholder="teacher@tuition.com"
-                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-80 transition-all text-slate-800" 
+                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-80 transition-all text-slate-800"
                               />
                             </div>
                           </div>
@@ -479,7 +480,7 @@ export default function TeacherManagementPage() {
                               <label className="block text-sm font-bold text-slate-700 mb-1">Password</label>
                               <div className="relative">
                                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
-                                <input 
+                                <input
                                   type="text"
                                   required
                                   value={passwordInput}
@@ -503,7 +504,7 @@ export default function TeacherManagementPage() {
                           <div className="flex flex-wrap gap-3">
                             {allSubjects.length === 0 ? (
                               <span className="px-4 py-2 bg-indigo-50 text-indigo-700 rounded-xl text-sm font-bold border border-indigo-100 flex items-center gap-2">
-                                <BookOpen className="w-4 h-4"/> Mathematics / Science
+                                <BookOpen className="w-4 h-4" /> Mathematics / Science
                               </span>
                             ) : allSubjects.map((subject) => {
                               const isSelected = selectedSubjectIds.includes(subject.id);
@@ -512,11 +513,10 @@ export default function TeacherManagementPage() {
                                   key={subject.id}
                                   type="button"
                                   onClick={() => toggleSubjectSelect(subject.id)}
-                                  className={`px-4 py-2.5 rounded-xl text-sm font-bold border transition-all flex items-center gap-2 cursor-pointer ${
-                                    isSelected 
-                                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200 shadow-sm' 
-                                      : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
-                                  }`}
+                                  className={`px-4 py-2.5 rounded-xl text-sm font-bold border transition-all flex items-center gap-2 cursor-pointer ${isSelected
+                                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200 shadow-sm'
+                                    : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                                    }`}
                                 >
                                   {isSelected ? <Check className="w-4 h-4 text-indigo-600" /> : <BookOpen className="w-4 h-4 text-slate-400" />}
                                   {subject.name}
@@ -535,17 +535,16 @@ export default function TeacherManagementPage() {
                             ) : allBatches.map((batch) => {
                               const isSelected = selectedBatchIds.includes(batch.id);
                               return (
-                                <div 
-                                  key={batch.id} 
+                                <div
+                                  key={batch.id}
                                   onClick={() => toggleBatchSelect(batch.id)}
-                                  className={`flex justify-between items-center p-4 rounded-xl border transition-all cursor-pointer ${
-                                    isSelected ? 'bg-indigo-50/70 border-indigo-200 shadow-sm' : 'bg-slate-50 border-slate-100 hover:bg-slate-100'
-                                  }`}
+                                  className={`flex justify-between items-center p-4 rounded-xl border transition-all cursor-pointer ${isSelected ? 'bg-indigo-50/70 border-indigo-200 shadow-sm' : 'bg-slate-50 border-slate-100 hover:bg-slate-100'
+                                    }`}
                                 >
                                   <div>
                                     <h4 className="font-bold text-slate-700">{batch.name}</h4>
                                     <p className="text-xs text-slate-500 flex items-center gap-1 mt-1">
-                                      <CalendarDays className="w-3 h-3"/> {batch.timings} • {batch.Subject?.name || 'Subject'}
+                                      <CalendarDays className="w-3 h-3" /> {batch.timings} • {batch.Subject?.name || 'Subject'}
                                     </p>
                                   </div>
                                   <div className="flex items-center gap-2">
@@ -567,7 +566,7 @@ export default function TeacherManagementPage() {
                         <div className="bg-slate-900 p-6 rounded-3xl text-white shadow-xl border border-slate-800 relative overflow-hidden">
                           <p className="text-slate-300 font-bold text-xs uppercase tracking-wider mb-1">Monthly Base Salary</p>
                           <h2 className="text-4xl font-black mb-6 tracking-tight text-white" style={{ color: '#ffffff' }}>₹{(parseFloat(baseSalaryInput) || 25000).toLocaleString('en-IN')}.00</h2>
-                          
+
                           <div className="grid grid-cols-2 gap-4 border-t border-slate-800 pt-4">
                             <div>
                               <p className="text-slate-400 text-xs font-bold uppercase tracking-wider">Base Salary</p>
@@ -585,30 +584,30 @@ export default function TeacherManagementPage() {
                           <div className="grid grid-cols-2 gap-4">
                             <div>
                               <label className="block text-sm font-bold text-slate-700 mb-1">Base Salary (₹)</label>
-                              <input 
+                              <input
                                 disabled={!isEditMode}
-                                type="number" 
+                                type="number"
                                 value={baseSalaryInput}
                                 onChange={(e) => setBaseSalaryInput(e.target.value)}
-                                placeholder="25000" 
-                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-80 transition-all text-slate-800" 
+                                placeholder="25000"
+                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-80 transition-all text-slate-800"
                               />
                             </div>
                             <div>
                               <label className="block text-sm font-bold text-slate-700 mb-1">Allowances (₹)</label>
-                              <input 
+                              <input
                                 disabled={!isEditMode}
-                                type="number" 
+                                type="number"
                                 value={allowanceInput}
                                 onChange={(e) => setAllowanceInput(e.target.value)}
-                                placeholder="2000" 
-                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-80 transition-all text-slate-800" 
+                                placeholder="2000"
+                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-80 transition-all text-slate-800"
                               />
                             </div>
                           </div>
                           <div>
                             <label className="block text-sm font-bold text-slate-700 mb-1">Payment Mode</label>
-                            <select 
+                            <select
                               disabled={!isEditMode}
                               value={paymentMode}
                               onChange={(e) => setPaymentMode(e.target.value)}
@@ -672,17 +671,17 @@ export default function TeacherManagementPage() {
                 {/* Modal Footer */}
                 {isEditMode && (
                   <div className="p-6 border-t border-slate-200 bg-white flex justify-end gap-3 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] relative z-10">
-                    <button 
+                    <button
                       type="button"
                       onClick={() => {
-                        if(modalMode === 'view') setIsEditMode(false);
+                        if (modalMode === 'view') setIsEditMode(false);
                         else setIsModalOpen(false);
                       }}
                       className="px-5 py-2.5 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors"
                     >
                       Cancel
                     </button>
-                    <button 
+                    <button
                       type="submit"
                       disabled={submitting}
                       className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-bold transition-colors shadow-md shadow-indigo-200 flex items-center gap-2 disabled:opacity-50"

@@ -69,18 +69,18 @@ export default function AIFeaturesPage() {
   ];
 
   return (
-    <div className="min-h-[calc(100vh-68px)] w-full p-6 md:p-8 flex flex-col justify-between" style={{ background: "var(--background)" }}>
+    <div className="min-h-[calc(100vh-68px)] w-full p-4 md:p-8 flex flex-col justify-between" style={{ background: "var(--background)" }}>
       {/* Full-Width Hero Container */}
-      <div className="w-full flex-1 flex flex-col justify-between rounded-3xl bg-slate-950 text-white p-8 md:p-12 shadow-2xl relative overflow-hidden border border-slate-800 space-y-8">
+      <div className="w-full flex-1 flex flex-col justify-between rounded-3xl bg-slate-950 text-white p-5 sm:p-8 md:p-12 shadow-2xl relative overflow-hidden border border-slate-800 space-y-8">
         
         {/* Animated Mesh Backdrops */}
         <div className="absolute top-0 right-0 -mr-24 -mt-24 w-[500px] h-[500px] bg-indigo-600/25 rounded-full blur-3xl pointer-events-none animate-pulse"></div>
         <div className="absolute bottom-0 left-0 -ml-24 -mb-24 w-[500px] h-[500px] bg-purple-600/25 rounded-full blur-3xl pointer-events-none"></div>
 
         {/* Top Header */}
-        <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-800/80 pb-6">
+        <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-800/80 pb-6">
           <div className="flex items-center gap-3">
-            <div className="p-3 bg-indigo-500/20 rounded-2xl border border-indigo-400/30 backdrop-blur-md">
+            <div className="p-3 bg-indigo-500/20 rounded-2xl border border-indigo-400/30 backdrop-blur-md shrink-0">
               <Cpu className="w-6 h-6 text-indigo-400 animate-pulse" />
             </div>
             <div>
@@ -88,7 +88,7 @@ export default function AIFeaturesPage() {
               <span className="text-white font-extrabold text-sm">Smart Education & Operational Intelligence</span>
             </div>
           </div>
-          <div className="inline-flex items-center gap-2 bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-extrabold px-4 py-2 rounded-full uppercase tracking-wider shadow-inner">
+          <div className="inline-flex items-center gap-2 bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-extrabold px-4 py-2 rounded-full uppercase tracking-wider shadow-inner shrink-0 whitespace-nowrap">
             <Clock className="w-3.5 h-3.5 text-indigo-400 animate-spin" />
             Coming Soon • Active R&D
           </div>
@@ -96,7 +96,7 @@ export default function AIFeaturesPage() {
 
         {/* Center Content */}
         <div className="relative z-10 space-y-6 max-w-4xl">
-          <h1 className="text-4xl md:text-6xl font-black tracking-tight text-white leading-tight" style={{ color: '#ffffff' }}>
+          <h1 className="text-2xl sm:text-4xl md:text-6xl font-black tracking-tight text-white leading-tight" style={{ color: '#ffffff' }}>
             AI Assistant & Academic Hub <br className="hidden md:block" />
             <span className="text-indigo-400">In Active Development</span>
           </h1>

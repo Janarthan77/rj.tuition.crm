@@ -155,28 +155,28 @@ export default function BatchesPage() {
   );
 
   return (
-    <div className="p-8 min-h-screen" style={{ background: 'var(--background)' }}>
+    <div className="p-4 md:p-8 min-h-screen" style={{ background: 'var(--background)' }}>
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-800 tracking-tight">Batch Management</h1>
-          <p className="text-slate-500 mt-1">Organize classes, assign teachers, and manage student capacity.</p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">Batch Management</h1>
+          <p className="text-slate-500 text-xs sm:text-sm mt-1">Organize classes, assign teachers, and manage student capacity.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+          <div className="relative w-full sm:w-64">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
             <input 
               type="text" 
               placeholder="Search batches..." 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 pr-4 py-2.5 rounded-full border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all w-64 shadow-sm text-slate-800 placeholder:text-slate-400"
+              className="pl-10 pr-4 py-2.5 rounded-full border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all w-full shadow-sm text-slate-800 placeholder:text-slate-400"
             />
           </div>
           <RoleGate permission="batches:create">
             <button 
               onClick={() => openModal('create')}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white font-bold px-5 py-2.5 rounded-full text-sm shadow-md shadow-blue-500/25 flex items-center gap-2 transition-all"
+              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white font-bold px-5 py-2.5 rounded-full text-sm shadow-md shadow-blue-500/25 flex items-center justify-center gap-2 transition-all shrink-0"
             >
               <Plus className="w-4 h-4" />
               Create Batch
@@ -291,27 +291,28 @@ export default function BatchesPage() {
               onClick={() => setIsModalOpen(false)}
             />
             <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl bg-white rounded-3xl z-50 shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]"
+              initial={{ opacity: 0, y: '100%' }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className="fixed inset-0 sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:w-[calc(100%-24px)] sm:max-w-2xl h-full sm:h-auto sm:max-h-[90vh] bg-white rounded-none sm:rounded-3xl z-50 shadow-2xl border-0 sm:border sm:border-slate-100 overflow-hidden flex flex-col"
             >
               <form onSubmit={handleSaveBatch} className="flex flex-col h-full">
-                <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <div className="p-4 sm:p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 shrink-0">
                   <div>
-                    <h2 className="text-xl font-bold text-slate-800 capitalize">{modalMode} Batch</h2>
-                    <p className="text-slate-500 text-sm mt-1">Configure batch details, assign staff, and set limits.</p>
+                    <h2 className="text-lg sm:text-xl font-extrabold text-slate-800 capitalize">{modalMode} Batch</h2>
+                    <p className="text-slate-500 text-xs sm:text-sm mt-0.5 font-medium">Configure batch details, assign staff, and set limits.</p>
                   </div>
                   <button 
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors bg-transparent"
+                    className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors bg-transparent shrink-0"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                <div className="flex border-b border-slate-100 px-6 bg-slate-50/50 pt-4">
+                <div className="flex border-b border-slate-100 px-4 sm:px-6 bg-slate-50/50 pt-2 sm:pt-4 overflow-x-auto custom-scrollbar shrink-0 whitespace-nowrap">
                   {[
                     { id: 'general', label: 'General Info' },
                     { id: 'schedule', label: 'Timings & Capacity' },
@@ -321,7 +322,7 @@ export default function BatchesPage() {
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`px-5 py-3.5 text-xs font-bold border-b-2 transition-all ${
+                      className={`px-4 sm:px-5 py-3 text-xs font-bold border-b-2 transition-all ${
                         activeTab === tab.id 
                           ? 'border-blue-600 text-blue-600 bg-blue-50/30' 
                           : 'border-transparent text-slate-400 hover:text-slate-600'
@@ -332,11 +333,11 @@ export default function BatchesPage() {
                   ))}
                 </div>
 
-                <div className="p-6 overflow-y-auto flex-1 min-h-[300px] bg-slate-50/20">
+                <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-50/20">
                   {activeTab === 'general' && (
                     <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
                       <div>
-                        <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">Batch Name</label>
+                        <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">Batch Name *</label>
                         <input 
                           type="text" 
                           required
@@ -374,7 +375,7 @@ export default function BatchesPage() {
 
                   {activeTab === 'schedule' && (
                     <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
-                      <div className="grid grid-cols-2 gap-5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
                         <div>
                           <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">Days of Week</label>
                           <select 
@@ -391,9 +392,9 @@ export default function BatchesPage() {
                             <option value="Saturday">Saturday</option>
                             <option value="Sunday">Sunday</option>
                           </select>
-                          <p className="text-xs text-slate-500 mt-1">Hold Ctrl/Cmd to select multiple</p>
+                          <p className="text-[11px] text-slate-500 mt-1">Hold Ctrl/Cmd to select multiple</p>
                         </div>
-                        <div className="space-y-5">
+                        <div className="space-y-4 sm:space-y-5">
                           <div>
                             <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">Time Slot / Schedule</label>
                             <input 
@@ -426,7 +427,7 @@ export default function BatchesPage() {
 
                   {activeTab === 'people' && (
                     <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
-                      <div className="bg-blue-50 p-6 rounded-2xl border border-blue-100 shadow-sm">
+                      <div className="bg-blue-50 p-4 sm:p-6 rounded-2xl border border-blue-100 shadow-sm">
                         <label className="block text-xs font-extrabold text-blue-800 uppercase tracking-wider mb-3 flex items-center gap-2">
                           <GraduationCap className="w-4 h-4 text-blue-600" /> Assign Primary Teacher
                         </label>
@@ -445,18 +446,18 @@ export default function BatchesPage() {
                   )}
                 </div>
 
-                <div className="p-6 border-t border-slate-100 bg-slate-50/50 flex justify-end gap-3">
+                <div className="p-4 sm:p-6 border-t border-slate-100 bg-white flex flex-col-reverse sm:flex-row justify-end gap-3 shrink-0 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
                   <button 
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="px-5 py-2.5 rounded-xl text-slate-500 font-bold hover:bg-slate-100 transition-colors text-sm"
+                    className="w-full sm:w-auto px-5 py-3 rounded-xl text-slate-600 font-bold hover:bg-slate-100 transition-colors text-center text-sm"
                   >
                     Cancel
                   </button>
                   <button 
                     type="submit"
                     disabled={submitting}
-                    className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white font-bold px-6 py-2.5 rounded-full text-sm shadow-md shadow-blue-500/25 flex items-center gap-2 transition-all disabled:opacity-50"
+                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-bold transition-all shadow-md shadow-blue-500/25 flex items-center justify-center gap-2 disabled:opacity-50 text-sm"
                   >
                     {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />} Save Batch Info
                   </button>

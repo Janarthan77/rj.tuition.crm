@@ -3,20 +3,20 @@
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { 
-  MessageCircle, 
-  Mail, 
-  Megaphone, 
-  Clock, 
-  ShieldCheck, 
-  Zap, 
-  ArrowRight, 
-  Plus, 
-  Trash2, 
-  Filter, 
-  BellRing, 
-  Tag, 
-  Users, 
+import {
+  MessageCircle,
+  Mail,
+  Megaphone,
+  Clock,
+  ShieldCheck,
+  Zap,
+  ArrowRight,
+  Plus,
+  Trash2,
+  Filter,
+  BellRing,
+  Tag,
+  Users,
   Loader2,
   X,
   CheckCircle2
@@ -132,7 +132,7 @@ export default function CommunicationsPage() {
   ];
 
   return (
-    <div className="min-h-screen w-full p-6 md:p-8 flex flex-col space-y-8" style={{ background: "var(--background)" }}>
+    <div className="min-h-screen w-full p-4 md:p-8 flex flex-col space-y-8" style={{ background: "var(--background)" }}>
       {/* Top Hero Container */}
       <div className="w-full rounded-3xl bg-slate-900 text-white p-8 md:p-12 shadow-2xl relative overflow-hidden border border-slate-800 space-y-6">
         <div className="absolute top-0 right-0 -mr-24 -mt-24 w-[400px] h-[400px] bg-blue-600/20 rounded-full blur-3xl pointer-events-none"></div>
@@ -149,14 +149,14 @@ export default function CommunicationsPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-2 bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-extrabold px-4 py-2 rounded-full uppercase tracking-wider">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+            <span className="inline-flex items-center justify-center gap-2 bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-extrabold px-4 py-2 rounded-full uppercase tracking-wider whitespace-nowrap">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Digital Notice Board Active
             </span>
             {isAdmin && (
               <button
                 onClick={() => setIsModalOpen(true)}
-                className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white px-5 py-2.5 rounded-full text-xs font-extrabold shadow-lg shadow-blue-500/25 transition-all"
+                className="w-full sm:w-auto justify-center flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white px-5 py-2.5 rounded-full text-xs font-extrabold shadow-lg shadow-blue-500/25 transition-all whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" /> Post New Announcement
               </button>
@@ -182,16 +182,15 @@ export default function CommunicationsPage() {
           </h2>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar no-scrollbar flex-nowrap max-w-full pb-1 shrink-0">
             {['All', 'General', 'Urgent', 'Exams', 'Holidays'].map((cat) => (
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all border ${
-                  selectedCategory === cat
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-md'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                }`}
+                className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all border shrink-0 whitespace-nowrap ${selectedCategory === cat
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-md'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
               >
                 {cat}
               </button>
@@ -225,8 +224,8 @@ export default function CommunicationsPage() {
               };
 
               return (
-                <div 
-                  key={notice.id} 
+                <div
+                  key={notice.id}
                   className="bg-white border border-slate-100 rounded-3xl p-6 shadow-slate-200 hover:shadow-xl transition-all flex flex-col justify-between space-y-4 relative group"
                 >
                   <div className="space-y-3">
@@ -270,8 +269,8 @@ export default function CommunicationsPage() {
         <h2 className="text-lg font-extrabold text-slate-800">Additional Messaging Channels (Coming Soon)</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {previewFeatures.map((feat, i) => (
-            <div 
-              key={i} 
+            <div
+              key={i}
               className="bg-slate-900 text-white border border-slate-800 rounded-3xl p-6 flex flex-col justify-between space-y-4 shadow-xl"
             >
               <div>
@@ -302,24 +301,24 @@ export default function CommunicationsPage() {
       <AnimatePresence>
         {isModalOpen && (
           <>
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40"
               onClick={() => setIsModalOpen(false)}
             />
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-3xl z-50 shadow-2xl border border-slate-100 overflow-hidden"
+              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-lg bg-white rounded-3xl z-50 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto custom-scrollbar"
             >
               <div className="flex justify-between items-center p-6 bg-slate-50 border-b border-slate-100">
-                <h2 className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
+                <h2 className="md:text-xl text-lg font-extrabold text-slate-800 flex items-center gap-2">
                   <Megaphone className="w-5 h-5 text-blue-600" /> Post New Announcement
                 </h2>
-                <button 
+                <button
                   onClick={() => setIsModalOpen(false)}
                   className="p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-full transition-colors"
                 >
@@ -340,7 +339,7 @@ export default function CommunicationsPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1">Category</label>
                     <select

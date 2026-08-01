@@ -3,7 +3,7 @@
 import { useSession } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, BookOpen, Wallet, ClipboardCheck, TrendingUp, Calendar, GraduationCap, FileText, Sparkles, HelpCircle, Megaphone } from 'lucide-react';
+import { Loader2, BookOpen, Wallet, ClipboardCheck, TrendingUp, Calendar, GraduationCap, FileText, Sparkles, HelpCircle, Megaphone, Palmtree } from 'lucide-react';
 import Link from 'next/link';
 import AIStudyAssistant from '@/components/AIStudyAssistant';
 
@@ -26,10 +26,11 @@ export default function StudentDashboard() {
   const [batches, setBatches] = useState([]);
   const [recentNotes, setRecentNotes] = useState([]);
   const [notices, setNotices] = useState([]);
+  const [holidays, setHolidays] = useState([]);
 
   useEffect(() => {
     if (status === 'unauthenticated') {
-      router.push('/');
+      router.push('/login');
       return;
     }
 
@@ -53,7 +54,8 @@ export default function StudentDashboard() {
         examsRes,
         batchesRes,
         notesRes,
-        noticesRes
+        noticesRes,
+        holidaysRes
       ] = await Promise.all([
         fetch('/api/attendance', fetchOpts),
         fetch('/api/fees', fetchOpts),
@@ -61,7 +63,8 @@ export default function StudentDashboard() {
         fetch('/api/exams', fetchOpts),
         fetch('/api/batches', fetchOpts),
         fetch('/api/notes', fetchOpts),
-        fetch('/api/notices', fetchOpts)
+        fetch('/api/notices', fetchOpts),
+        fetch('/api/holidays', fetchOpts)
       ]);
 
       const attendanceData = await attendanceRes.json();
@@ -71,7 +74,10 @@ export default function StudentDashboard() {
       const batchesData = await batchesRes.json();
       const notesData = await notesRes.json();
       const noticesData = await noticesRes.json();
+      const holidaysData = await holidaysRes.json();
+
       setNotices(noticesData.notices || []);
+      setHolidays(holidaysData.holidays || []);
 
       // Attendance
       const attendance: any[] = attendanceData.attendance || [];
@@ -150,6 +156,26 @@ export default function StudentDashboard() {
           <GraduationCap className="w-48 h-48 -mr-8 -mt-8" />
         </div>
       </div>
+
+      {/* Center Holidays Banner */}
+      {holidays.length > 0 && (
+        <div className="mb-6 bg-gradient-to-r from-emerald-600 to-teal-700 rounded-2xl p-5 text-white shadow-lg flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+              <Palmtree className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h4 className="font-extrabold text-sm text-white">Upcoming Center Holidays</h4>
+              <p className="text-xs text-emerald-100 font-medium mt-0.5">
+                {holidays.map((h: any) => `${h.name} (${new Date(h.date).toLocaleDateString()})`).join(' • ')}
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] font-extrabold bg-white/20 px-3 py-1 rounded-full uppercase tracking-wider shrink-0">
+            {holidays.length} Holiday(s)
+          </span>
+        </div>
+      )}
 
       {/* Center Notice Board Today's Announcements Banner */}
       {todayNotices.length > 0 && (

@@ -3,7 +3,7 @@
 import { useSession } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, Users, BookOpen, Wallet, ClipboardCheck, TrendingUp, Calendar, CheckCircle2, XCircle, Clock, Megaphone } from 'lucide-react';
+import { Loader2, Users, BookOpen, Wallet, ClipboardCheck, TrendingUp, Calendar, CheckCircle2, XCircle, Clock, Megaphone, Palmtree } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ParentDashboard() {
@@ -26,6 +26,7 @@ export default function ParentDashboard() {
   const [exams, setExams] = useState<any[]>([]);
   const [linkedStudents, setLinkedStudents] = useState<any[]>([]);
   const [notices, setNotices] = useState<any[]>([]);
+  const [holidays, setHolidays] = useState<any[]>([]);
 
   useEffect(() => {
     // Fetch all data
@@ -37,13 +38,15 @@ export default function ParentDashboard() {
       fetch('/api/exams', opts).then(r => r.json()),
       fetch('/api/users?role=student', opts).then(r => r.json()),
       fetch('/api/notices', opts).then(r => r.json()),
-    ]).then(([attData, feeData, hwData, examData, studentData, noticeData]) => {
+      fetch('/api/holidays', opts).then(r => r.json()),
+    ]).then(([attData, feeData, hwData, examData, studentData, noticeData, holidayData]) => {
       setAttendance(attData.attendance || []);
       setFees(feeData.fees || []);
       setHomework(hwData.assignments || []);
       setExams(examData.exams || []);
       setLinkedStudents(studentData.users || []);
       setNotices(noticeData.notices || []);
+      setHolidays(holidayData.holidays || []);
     }).catch(console.error).finally(() => setLoading(false));
   }, []);
 
@@ -89,6 +92,26 @@ export default function ParentDashboard() {
           Track your child's academic progress, attendance records, fee status, and homework assignments in real time.
         </p>
       </div>
+
+      {/* Center Holidays Banner */}
+      {holidays.length > 0 && (
+        <div className="mb-6 bg-gradient-to-r from-emerald-600 to-teal-700 rounded-2xl p-5 text-white shadow-lg flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+              <Palmtree className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h4 className="font-extrabold text-sm text-white">Upcoming Tuition Holidays</h4>
+              <p className="text-xs text-emerald-100 font-medium mt-0.5">
+                {holidays.map((h: any) => `${h.name} (${new Date(h.date).toLocaleDateString()})`).join(' • ')}
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] font-extrabold bg-white/20 px-3 py-1 rounded-full uppercase tracking-wider shrink-0">
+            {holidays.length} Holiday(s)
+          </span>
+        </div>
+      )}
 
       {/* Center Notice Board Today's Announcements Banner */}
       {todayNotices.length > 0 && (

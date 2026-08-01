@@ -11,14 +11,18 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    let settings = null;
     const ownerId = decoded.role === 'admin' ? decoded.id : decoded.ownerId;
-    if (!ownerId) {
-      return NextResponse.json({ holidays: [] });
+
+    if (ownerId) {
+      settings = await prisma.tuitionSettings.findUnique({
+        where: { ownerId }
+      });
     }
 
-    const settings = await prisma.tuitionSettings.findUnique({
-      where: { ownerId }
-    });
+    if (!settings) {
+      settings = await prisma.tuitionSettings.findFirst();
+    }
 
     let holidays: any[] = [];
     if (settings?.holidays) {

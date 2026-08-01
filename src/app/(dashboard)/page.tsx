@@ -5,7 +5,7 @@ import { useEffect, useState, useMemo } from 'react';
 import {
   Loader2, GraduationCap, UsersRound, CalendarDays,
   ClipboardCheck, ArrowRight, BookOpen, PenTool,
-  TrendingUp, Users, Wallet, FileText, Sparkles, Megaphone
+  TrendingUp, Users, Wallet, FileText, Sparkles, Megaphone, Palmtree
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -29,21 +29,24 @@ export default function Dashboard() {
 
   const [finTransactions, setFinTransactions] = useState<any[]>([]);
   const [notices, setNotices] = useState<any[]>([]);
+  const [holidays, setHolidays] = useState<any[]>([]);
 
   useEffect(() => { fetchDashboardData(); }, []);
 
   const fetchDashboardData = async () => {
     try {
-      const [usersRes, batchesRes, finRes, noticeRes] = await Promise.all([
+      const [usersRes, batchesRes, finRes, noticeRes, holidayRes] = await Promise.all([
         fetch('/api/users').then(r => r.json()).catch(() => ({ users: [] })),
         fetch('/api/batches').then(r => r.json()).catch(() => ({ batches: [] })),
         fetch('/api/finance').then(r => r.json()).catch(() => ({ transactions: [] })),
         fetch('/api/notices').then(r => r.json()).catch(() => ({ notices: [] })),
+        fetch('/api/holidays').then(r => r.json()).catch(() => ({ holidays: [] })),
       ]);
       setUsers(usersRes.users || []);
       setBatches(batchesRes.batches || []);
       setFinTransactions(finRes.transactions || []);
       setNotices(noticeRes.notices || []);
+      setHolidays(holidayRes.holidays || []);
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error);
     } finally {
@@ -300,7 +303,7 @@ export default function Dashboard() {
   ];
 
   return (
-    <div style={{ padding: '28px', background: 'var(--background)', minHeight: 'calc(100vh - 68px)', fontFamily: 'var(--font-poppins), Poppins, sans-serif' }}>
+    <div className="p-4 sm:p-8 min-h-[calc(100vh-68px)]" style={{ background: 'var(--background)', fontFamily: 'var(--font-poppins), Poppins, sans-serif' }}>
 
       {/* Month-End Salary Reminder Alert Banner */}
       {showSalaryAlert && (
@@ -327,9 +330,29 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* Center Holidays Banner */}
+      {holidays.length > 0 && (
+        <div className="mb-6 bg-gradient-to-r from-emerald-600 to-teal-700 rounded-2xl p-5 text-white shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+              <Palmtree className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h4 className="font-extrabold text-sm text-white">Declared Tuition Center Holidays</h4>
+              <p className="text-xs text-emerald-100 font-medium mt-0.5">
+                {holidays.map((h: any) => `${h.name} (${new Date(h.date).toLocaleDateString()})`).join(' • ')}
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] font-extrabold bg-white/20 px-3 py-1 rounded-full uppercase tracking-wider shrink-0 whitespace-nowrap">
+            {holidays.length} Declared Holiday(s)
+          </span>
+        </div>
+      )}
+
       {/* Center Notice Board Today's Announcements Banner */}
       {todayNotices.length > 0 && (
-        <div className="mb-6 bg-slate-900 border border-slate-800 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden">
+        <div className="mb-6 bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 text-white shadow-xl relative overflow-hidden">
           <div className="flex justify-between items-center mb-4 border-b border-slate-800 pb-3">
             <div className="flex items-center gap-2">
               <Megaphone className="w-5 h-5 text-blue-400 animate-pulse" />
@@ -364,12 +387,8 @@ export default function Dashboard() {
           WELCOME HERO BANNER
           ======================== */}
       <div
+        className="p-5 sm:p-8 md:p-10 rounded-3xl mb-7 relative overflow-hidden"
         style={{
-          borderRadius: '24px',
-          padding: '40px 44px',
-          marginBottom: '28px',
-          position: 'relative',
-          overflow: 'hidden',
           background: 'linear-gradient(135deg, #0f0c29 0%, #1a1060 40%, #24243e 100%)',
           border: '1px solid rgba(99,102,241,0.2)',
           boxShadow: '0 20px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)',
