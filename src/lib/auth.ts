@@ -1,42 +1,111 @@
-import { NextRequest } from 'next/server';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
 import { decode } from '@auth/core/jwt';
 import prisma from '@/lib/prisma';
+import { auth } from '@/auth';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key-for-dev';
-const AUTH_SECRET = process.env.AUTH_SECRET || 'fallback-secret-key-for-dev';
+const JWT_SECRET =
+  process.env.JWT_SECRET ??
+  (process.env.NODE_ENV !== 'production' ? 'fallback-secret-key-for-dev' : '');
+const AUTH_SECRET =
+  process.env.AUTH_SECRET ??
+  process.env.NEXTAUTH_SECRET ??
+  (process.env.NODE_ENV !== 'production' ? 'dev-auth-secret-fallback' : '');
 
-export async function verifyAuth(request: NextRequest | Request) {
-  let token = '';
+function parseCookieHeader(cookieHeader: string): Record<string, string> {
+  const cookies: Record<string, string> = {};
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const rawVal = part.slice(idx + 1).trim();
+    try {
+      cookies[key] = decodeURIComponent(rawVal);
+    } catch {
+      cookies[key] = rawVal;
+    }
+  }
+  return cookies;
+}
 
+function extractSessionCookie(
+  cookies: Record<string, string>,
+  baseName: string
+): string {
+  if (cookies[baseName]) return cookies[baseName];
+
+  // Reassemble chunked NextAuth v5 cookies (e.g. authjs.session-token.0, .1, ...)
+  const chunks: string[] = [];
+  for (let i = 0; ; i++) {
+    const chunk = cookies[`${baseName}.${i}`];
+    if (chunk === undefined) break;
+    chunks.push(chunk);
+  }
+  return chunks.join('');
+}
+
+export interface AuthTokenPayload extends jwt.JwtPayload {
+  id: string;
+  email?: string | null;
+  name?: string | null;
+  role: string;
+  ownerId?: string | null;
+}
+
+export async function verifyAuth(request: NextRequest | Request): Promise<AuthTokenPayload> {
+  // 1. Check Bearer JWT header (for API / mobile / script clients)
   const authHeader = request.headers.get('authorization');
   if (authHeader && authHeader.startsWith('Bearer ') && authHeader !== 'Bearer undefined') {
-    token = authHeader.split(' ')[1];
-    try {
-      const decoded = jwt.verify(token, JWT_SECRET);
-      return decoded as jwt.JwtPayload;
-    } catch (error) {
-      throw new Error('Invalid JWT token');
+    const token = authHeader.slice(7).trim();
+    if (token) {
+      try {
+        const decoded = jwt.verify(token, JWT_SECRET);
+        return decoded as AuthTokenPayload;
+      } catch {
+        throw new Error('Invalid JWT token');
+      }
     }
   }
 
+  // 2. Use NextAuth's native session resolution (handles request cookies & secrets automatically)
+  try {
+    const session = await auth();
+    if (session?.user?.id) {
+      return {
+        id: session.user.id,
+        email: session.user.email,
+        name: session.user.name,
+        role: session.user.role,
+        ownerId: session.user.ownerId ?? null,
+      };
+    }
+  } catch {
+    // Fall through to manual cookie decoding if auth() has no request async context
+  }
+
+  // 3. Fallback: decode NextAuth session cookie directly from the Request header
   const cookieHeader = request.headers.get('cookie');
   if (cookieHeader) {
-    const cookies = Object.fromEntries(cookieHeader.split('; ').map(c => c.split('=')));
-    token = cookies['authjs.session-token'] || cookies['__Secure-authjs.session-token'] || '';
-    
+    const cookies = parseCookieHeader(cookieHeader);
+    const secureName = '__Secure-authjs.session-token';
+    const standardName = 'authjs.session-token';
+
+    const secureToken = extractSessionCookie(cookies, secureName);
+    const standardToken = extractSessionCookie(cookies, standardName);
+    const token = secureToken || standardToken;
+    const salt = secureToken ? secureName : standardName;
+
     if (token) {
       try {
         const decoded = await decode({
           token,
           secret: AUTH_SECRET,
-          salt: cookies['__Secure-authjs.session-token'] ? "__Secure-authjs.session-token" : "authjs.session-token"
+          salt,
         });
         if (decoded) {
-          return decoded;
+          return decoded as AuthTokenPayload;
         }
-      } catch (error) {
+      } catch {
         throw new Error('Invalid NextAuth session token');
       }
     }
@@ -79,7 +148,7 @@ export async function requirePlan(
   const userId = decoded.id as string;
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { plan: true, isActive: true }
+    select: { plan: true, isActive: true },
   });
 
   if (!user || !user.isActive) {
@@ -116,9 +185,9 @@ export async function requireFeature(
     where: {
       userId_featureName: {
         userId,
-        featureName
-      }
-    }
+        featureName,
+      },
+    },
   });
 
   if (!feature || !feature.isEnabled) {
@@ -132,7 +201,8 @@ export async function requireFeature(
 }
 
 /**
- * Get the ownerId for any role — owners ARE the owner, others reference their ownerId.
+ * Get the ownerId for any role — admins ARE the owner, others reference their ownerId.
+ * Superadmin returns null (platform-wide scope).
  */
 export function resolveOwnerId(decoded: jwt.JwtPayload): string | null {
   if (decoded.role === 'admin') return decoded.id as string;

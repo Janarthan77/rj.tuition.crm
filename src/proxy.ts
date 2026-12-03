@@ -1,26 +1,43 @@
-import NextAuth from "next-auth"
-import type { NextRequest } from "next/server"
-import { authConfig } from "./auth.config"
+import NextAuth from 'next-auth';
+import type { NextRequest } from 'next/server';
+import { authConfig } from './auth.config';
+import { getDefaultDashboardForRole, isRouteAllowedForRole } from './lib/auth-routes';
 
-const { auth } = NextAuth(authConfig)
+const { auth } = NextAuth(authConfig);
+
+const AUTH_ROUTES = ['/login', '/forgot-password'];
 
 const handler = auth((req) => {
-  const isLoggedIn = !!req.auth;
-  const { pathname } = req.nextUrl;
+  const isLoggedIn = !!req.auth?.user;
+  const userRole = req.auth?.user?.role;
+  const { pathname, search } = req.nextUrl;
 
-  const isAuthRoute = pathname === '/login' || pathname === '/forgot-password';
+  const isAuthRoute = AUTH_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
 
   if (isAuthRoute) {
     if (isLoggedIn) {
-      // If user is already logged in, redirect them to dashboard
-      // Currently the dashboard is at /
-      return Response.redirect(new URL('/', req.nextUrl));
+      const target = getDefaultDashboardForRole(userRole);
+      return Response.redirect(new URL(target, req.nextUrl));
     }
     return;
   }
 
   if (!isLoggedIn) {
-    return Response.redirect(new URL('/login', req.nextUrl));
+    const loginUrl = new URL('/login', req.nextUrl);
+    const intendedPath = `${pathname}${search}`;
+    if (intendedPath && intendedPath !== '/') {
+      loginUrl.searchParams.set('callbackUrl', intendedPath);
+    }
+    return Response.redirect(loginUrl);
+  }
+
+  if (!isRouteAllowedForRole(pathname, userRole)) {
+    const target = getDefaultDashboardForRole(userRole);
+    if (pathname !== target) {
+      return Response.redirect(new URL(target, req.nextUrl));
+    }
   }
 });
 
@@ -29,5 +46,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
-}
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+};

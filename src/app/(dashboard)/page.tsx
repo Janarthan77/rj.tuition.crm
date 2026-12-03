@@ -2,6 +2,7 @@
 
 import { useSession } from 'next-auth/react';
 import { useEffect, useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Loader2, GraduationCap, UsersRound, CalendarDays,
   ClipboardCheck, ArrowRight, BookOpen, PenTool,
@@ -19,7 +20,8 @@ type User = {
 };
 
 export default function Dashboard() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
+  const router = useRouter();
   const userRole = session?.user?.role;
   const userId = session?.user?.id;
   const userName = session?.user?.name || 'User';
@@ -31,7 +33,23 @@ export default function Dashboard() {
   const [notices, setNotices] = useState<any[]>([]);
   const [holidays, setHolidays] = useState<any[]>([]);
 
-  useEffect(() => { fetchDashboardData(); }, []);
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      router.replace('/login');
+      return;
+    }
+    if (userRole === 'parent') {
+      router.replace('/parent');
+      return;
+    }
+    if (userRole === 'student') {
+      router.replace('/student');
+      return;
+    }
+    if (status === 'authenticated') {
+      fetchDashboardData();
+    }
+  }, [status, userRole, router]);
 
   const fetchDashboardData = async () => {
     try {
@@ -358,7 +376,7 @@ export default function Dashboard() {
               <Megaphone className="w-5 h-5 text-blue-400 animate-pulse" />
               <h3 className="font-extrabold text-sm text-white" style={{ color: '#ffffff' }}>Today's Center Announcements</h3>
             </div>
-            {userRole === 'admin' && (
+            {(userRole === 'admin' || userRole === 'superadmin') && (
               <Link href="/communications" className="text-xs font-bold text-blue-400 hover:underline">
                 Manage Notices ({notices.length}) →
               </Link>

@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (decoded.role !== 'admin') {
+    if (!['admin', 'superadmin'].includes(decoded.role as string)) {
       return NextResponse.json({ error: 'Forbidden. Only admins can create subjects.' }, { status: 403 });
     }
 
@@ -69,7 +69,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (decoded.role !== 'admin') {
+    if (!['admin', 'superadmin'].includes(decoded.role as string)) {
       return NextResponse.json({ error: 'Forbidden. Only admins can update subjects.' }, { status: 403 });
     }
 
@@ -81,7 +81,7 @@ export async function PUT(request: Request) {
     }
 
     const existing = await prisma.subject.findUnique({ where: { id } });
-    if (!existing || (existing.ownerId && existing.ownerId !== decoded.id)) {
+    if (!existing || (decoded.role !== 'superadmin' && existing.ownerId && existing.ownerId !== decoded.id)) {
       return NextResponse.json({ error: 'Subject not found or access denied' }, { status: 404 });
     }
 
@@ -109,7 +109,7 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (decoded.role !== 'admin') {
+    if (!['admin', 'superadmin'].includes(decoded.role as string)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -121,7 +121,7 @@ export async function DELETE(request: Request) {
     }
 
     const existing = await prisma.subject.findUnique({ where: { id } });
-    if (!existing || (existing.ownerId && existing.ownerId !== decoded.id)) {
+    if (!existing || (decoded.role !== 'superadmin' && existing.ownerId && existing.ownerId !== decoded.id)) {
       return NextResponse.json({ error: 'Subject not found or access denied' }, { status: 404 });
     }
 

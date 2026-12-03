@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   LogOut, LayoutDashboard, Users, Menu, X, GraduationCap,
   UsersRound, CalendarDays, Wallet, ClipboardCheck, BookOpen,
@@ -8,9 +8,10 @@ import {
   ChevronRight
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { signOut, useSession, SessionProvider } from 'next-auth/react';
 import { useTuitionSettings } from '@/lib/hooks/useTuitionSettings';
+import { getDefaultDashboardForRole } from '@/lib/auth-routes';
 
 interface NavItem {
   href: string;
@@ -29,11 +30,18 @@ interface NavSection {
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
   const { data: session, status } = useSession();
-  const userRole = session?.user?.role || '';
+  const userRole = (session?.user?.role || '').toLowerCase();
   const { settings: tuitionSettings, loading: settingsLoading } = useTuitionSettings();
   const centerName = tuitionSettings?.name || 'RJ Tuition';
   const logoUrl = tuitionSettings?.logoUrl || null;
+
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      router.replace('/login');
+    }
+  }, [status, router]);
 
   const handleLogout = () => signOut({ callbackUrl: '/login' });
 
@@ -55,7 +63,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (userRole === 'superadmin') { signOut({ callbackUrl: '/login' }); return null; }
+  if (status === 'unauthenticated') {
+    return null;
+  }
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
@@ -66,7 +76,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const navSections: NavSection[] = [
     {
       title: 'PEOPLE',
-      roles: ['admin', 'teacher'],
+      roles: ['superadmin', 'admin', 'teacher'],
       items: [
         { href: '/users/students', label: 'Students', icon: GraduationCap },
         { href: '/users/teachers', label: 'Teachers', icon: UsersRound, matchFn: (p) => p?.includes('/users/teachers') },
@@ -75,7 +85,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     },
     {
       title: 'ACADEMICS',
-      roles: ['admin', 'teacher', 'student', 'parent'],
+      roles: ['superadmin', 'admin', 'teacher', 'student', 'parent'],
       items: [
         { href: '/batches', label: 'Batches', icon: CalendarDays },
         { href: '/attendance', label: 'Attendance', icon: ClipboardCheck },
@@ -86,7 +96,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     },
     {
       title: 'FINANCE',
-      roles: ['admin', 'teacher', 'student', 'parent'],
+      roles: ['superadmin', 'admin', 'teacher', 'student', 'parent'],
       items: [
         { href: '/finance/fees', label: 'Fees', icon: Wallet },
         { href: '/finance', label: 'Income / Expenses', icon: PieChart },
@@ -94,7 +104,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     },
     {
       title: 'SYSTEM',
-      roles: ['admin', 'teacher', 'student', 'parent'],
+      roles: ['superadmin', 'admin', 'teacher', 'student', 'parent'],
       items: [
         { href: '/communications', label: 'Communications', icon: MessageSquare },
         { href: '/reports', label: 'Reports', icon: FileText },
@@ -103,7 +113,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     },
     {
       title: 'AI TOOLS',
-      roles: ['admin', 'teacher', 'student'],
+      roles: ['superadmin', 'admin', 'teacher', 'student'],
       highlight: true,
       items: [
         { href: '/ai-features', label: 'AI Assistant', icon: Sparkles },
@@ -111,7 +121,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     },
   ];
 
-  const dashboardHref = userRole === 'parent' ? '/parent' : userRole === 'student' ? '/student' : '/';
+  const dashboardHref = getDefaultDashboardForRole(userRole);
 
   return (
     <div style={{ height: '100vh', overflow: 'hidden', display: 'flex', background: 'var(--background)', fontFamily: 'var(--font-poppins), Poppins, sans-serif' }}>
@@ -157,7 +167,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 
         {/* Navigation */}
         <nav className="flex-1 custom-scrollbar" style={{ overflowY: 'auto', padding: '14px 10px 8px' }}>
-          {(['admin', 'teacher', 'parent', 'student'].includes(userRole)) && (
+          {(['superadmin', 'admin', 'teacher', 'parent', 'student'].includes(userRole)) && (
             <Link
               href={dashboardHref}
               onClick={() => setIsMobileMenuOpen(false)}
@@ -181,12 +191,13 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 
           {navSections.map((section) => {
             if (!section.roles.includes(userRole)) return null;
+            const isAdminOrSuper = userRole === 'admin' || userRole === 'superadmin';
             const filteredItems = section.items.filter((item) => {
-              if (item.href === '/users/teachers' || item.href === '/finance' || item.href === '/communications' || item.href === '/settings') return userRole === 'admin';
-              if (item.href === '/users/students' || item.href === '/users/parents') return userRole === 'admin' || userRole === 'teacher';
-              if (item.href === '/batches') return userRole === 'admin' || userRole === 'teacher' || userRole === 'student';
-              if (item.href === '/reports') return userRole === 'admin' || userRole === 'teacher';
-              if (item.href === '/ai-features') return userRole === 'admin' || userRole === 'teacher';
+              if (item.href === '/users/teachers' || item.href === '/finance' || item.href === '/communications' || item.href === '/settings') return isAdminOrSuper;
+              if (item.href === '/users/students' || item.href === '/users/parents') return isAdminOrSuper || userRole === 'teacher';
+              if (item.href === '/batches') return isAdminOrSuper || userRole === 'teacher' || userRole === 'student';
+              if (item.href === '/reports') return isAdminOrSuper || userRole === 'teacher';
+              if (item.href === '/ai-features') return isAdminOrSuper;
               return true;
             });
             if (!filteredItems.length) return null;

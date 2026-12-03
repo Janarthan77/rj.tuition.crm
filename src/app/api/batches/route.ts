@@ -94,7 +94,7 @@ export async function POST(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    if (!['admin'].includes(role)) {
+    if (!['admin', 'superadmin'].includes(role)) {
       return NextResponse.json({ error: 'Forbidden: Only admins can create batches.' }, { status: 403 });
     }
 
@@ -201,7 +201,7 @@ export async function DELETE(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    if (!['admin'].includes(role)) {
+    if (!['admin', 'superadmin'].includes(role)) {
       return NextResponse.json({ error: 'Forbidden: Only admins can delete batches.' }, { status: 403 });
     }
 

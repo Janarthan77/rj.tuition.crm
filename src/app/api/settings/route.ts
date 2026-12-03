@@ -1,24 +1,32 @@
 import { NextResponse } from 'next/server';
-import { verifyAuth } from '@/lib/auth';
+import { verifyAuth, resolveOwnerId, AuthTokenPayload } from '@/lib/auth';
 import prisma from '@/lib/prisma';
+
+async function resolveSettingsOwnerId(decoded: AuthTokenPayload) {
+  const role = decoded.role || '';
+  if (role === 'superadmin') {
+    const existing = await prisma.tuitionSettings.findFirst({ select: { ownerId: true } });
+    return existing?.ownerId || decoded.id || null;
+  }
+  return resolveOwnerId(decoded);
+}
 
 export async function GET(request: Request) {
   try {
     let decoded;
     try {
       decoded = await verifyAuth(request);
-    } catch (e) {
+    } catch {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const ownerId = decoded.role === 'admin' ? decoded.id : decoded.ownerId;
-    
+    const ownerId = await resolveSettingsOwnerId(decoded);
     if (!ownerId) {
       return NextResponse.json({ error: 'Owner ID not found for this user' }, { status: 400 });
     }
 
     let settings = await prisma.tuitionSettings.findUnique({
-      where: { ownerId }
+      where: { ownerId },
     });
 
     if (!settings) {
@@ -30,8 +38,8 @@ export async function GET(request: Request) {
           classDuration: '60',
           operatingHours: '08:00-20:00',
           termStartDate: '2026-07-01',
-          termEndDate: '2026-12-31'
-        }
+          termEndDate: '2026-12-31',
+        },
       });
     }
 
@@ -47,15 +55,19 @@ export async function POST(request: Request) {
     let decoded;
     try {
       decoded = await verifyAuth(request);
-    } catch (e) {
+    } catch {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (decoded.role !== 'admin') {
+    if (!['admin', 'superadmin'].includes(decoded.role as string)) {
       return NextResponse.json({ error: 'Forbidden. Only admins can update settings.' }, { status: 403 });
     }
 
-    const ownerId = decoded.id;
+    const ownerId = await resolveSettingsOwnerId(decoded);
+    if (!ownerId) {
+      return NextResponse.json({ error: 'Owner ID not found for this user' }, { status: 400 });
+    }
+
     const body = await request.json();
     const { name, logoUrl, academicYear, termStartDate, termEndDate, classDuration, operatingHours, holidays } = body;
 
@@ -80,8 +92,8 @@ export async function POST(request: Request) {
         termEndDate: termEndDate || '2026-12-31',
         classDuration: classDuration || '60',
         operatingHours: operatingHours || '08:00-20:00',
-        holidays
-      }
+        holidays,
+      },
     });
 
     return NextResponse.json({ settings });

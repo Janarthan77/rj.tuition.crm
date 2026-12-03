@@ -78,7 +78,7 @@ export async function POST(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    if (!['admin', 'teacher'].includes(role)) {
+    if (!['admin', 'teacher', 'superadmin'].includes(role)) {
       return NextResponse.json({ error: 'Forbidden: Only admins and teachers can mark attendance.' }, { status: 403 });
     }
 
@@ -134,7 +134,7 @@ export async function PUT(request: Request) {
     try { decoded = await verifyAuth(request); } catch (e) { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
 
     const role = decoded.role as string;
-    if (!['admin'].includes(role)) {
+    if (!['admin', 'superadmin'].includes(role)) {
       return NextResponse.json({ error: 'Forbidden: Only admins can edit attendance records.' }, { status: 403 });
     }
 

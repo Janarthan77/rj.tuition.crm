@@ -60,7 +60,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Name and date are required' }, { status: 400 });
     }
 
-    const ownerId = decoded.id;
+    let ownerId = decoded.role === 'admin' ? (decoded.id as string) : (decoded.ownerId as string | null);
+    if (!ownerId) {
+      const existingSettings = await prisma.tuitionSettings.findFirst({ select: { ownerId: true } });
+      ownerId = existingSettings?.ownerId || (decoded.id as string);
+    }
     let settings = await prisma.tuitionSettings.findUnique({
       where: { ownerId }
     });
@@ -111,7 +115,11 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'Missing holiday id' }, { status: 400 });
     }
 
-    const ownerId = decoded.id;
+    let ownerId = decoded.role === 'admin' ? (decoded.id as string) : (decoded.ownerId as string | null);
+    if (!ownerId) {
+      const existingSettings = await prisma.tuitionSettings.findFirst({ select: { ownerId: true } });
+      ownerId = existingSettings?.ownerId || (decoded.id as string);
+    }
     const settings = await prisma.tuitionSettings.findUnique({
       where: { ownerId }
     });
